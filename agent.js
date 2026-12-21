@@ -144,6 +144,7 @@
   }
 
   function friendlyError(e) {
+    if (e && e.userMessage) return e.userMessage;
     const msg = String((e && e.message) || e || "");
     if (/plan_failed|answer_failed|HTTP 429|all_models/i.test(msg)) {
       return "النموذج المجاني لا يستجيب الآن، ربما بلغنا حد الاستخدام في الساعة. انتظر دقيقة ثم أعد المحاولة.";

@@ -199,11 +199,17 @@
       '<div class="field"><label>أقصى عدد خطوات</label><select id="sel-steps">' +
       [3, 4, 5, 6, 8].map((n) => '<option value="' + n + '"' + (Number(s.maxSteps) === n ? " selected" : "") + ">" + n + "</option>").join("") +
       "</select></div>" +
-      '<div class="field"><label>مفتاحك الخاص (اختياري)</label>' +
-      '<input id="api-base" placeholder="https://api.openai.com/v1" value="' + esc(s.apiBase) + '" dir="ltr">' +
-      '<input id="api-key" type="password" placeholder="sk-..." value="' + esc(s.apiKey) + '" dir="ltr" style="margin-top:8px">' +
-      '<input id="api-model" placeholder="gpt-4o-mini" value="' + esc(s.apiModel) + '" dir="ltr" style="margin-top:8px">' +
-      '<p class="hint">إذا أدخلته، سيستخدمه منجز بدل النموذج المجاني. يُحفظ على جهازك فقط.</p></div>' +
+      '<div class="field"><label>نموذجك الخاص (اختياري)</label>' +
+      '<div class="seg" id="preset-row">' +
+      '<button type="button" data-preset="google">Google AI Studio</button>' +
+      '<button type="button" data-preset="openai">OpenAI</button>' +
+      "</div>" +
+      '<input id="api-base" placeholder="https://api.openai.com/v1" value="' + esc(s.apiBase) + '" dir="ltr" style="margin-top:10px">' +
+      '<input id="api-key" type="password" placeholder="الصق المفتاح هنا" value="' + esc(s.apiKey) + '" dir="ltr" style="margin-top:8px">' +
+      '<input id="api-model" placeholder="gemini-3.5-flash-lite" value="' + esc(s.apiModel) + '" dir="ltr" style="margin-top:8px">' +
+      '<button class="btn-check" id="test-key" style="margin-top:10px">تحقّق من المفتاح</button>' +
+      '<p class="hint" id="key-status"></p>' +
+      '<p class="hint">اضغط «Google AI Studio» فيُكتب العنوان والموديل وحدهما، ويبقى عليك لصق المفتاح. يُحفظ على جهازك فقط.</p></div>' +
       '<button class="btn-wide" id="save-settings">حفظ</button>');
 
     sheetBody.querySelectorAll("#seg-speed button").forEach((b) => {
@@ -211,6 +217,45 @@
         S.setSettings({ quality: b.dataset.q });
         sheetBody.querySelectorAll("#seg-speed button").forEach((x) => x.classList.toggle("on", x === b));
       });
+    });
+    const statusEl = document.getElementById("key-status");
+    const setStatus = (text, ok) => {
+      statusEl.textContent = text || "";
+      statusEl.style.color = ok === true ? "var(--ok)" : ok === false ? "var(--danger)" : "var(--dim)";
+    };
+    const presets = (window.MunjizLLM && window.MunjizLLM.presets) || {};
+    Object.keys(presets).forEach((k) => {
+      const p = presets[k];
+      if (s.apiBase === p.base && s.apiModel === p.model) {
+        const b = sheetBody.querySelector('#preset-row button[data-preset="' + k + '"]');
+        if (b) b.classList.add("on");
+      }
+    });
+    sheetBody.querySelectorAll("#preset-row button").forEach((b) => {
+      b.addEventListener("click", () => {
+        const p = presets[b.dataset.preset];
+        if (!p) return;
+        document.getElementById("api-base").value = p.base;
+        document.getElementById("api-model").value = p.model;
+        sheetBody.querySelectorAll("#preset-row button").forEach((x) => x.classList.toggle("on", x === b));
+        setStatus("تم تعبئة العنوان والموديل. الصق المفتاح ثم اضغط «تحقّق من المفتاح».", null);
+        const k = document.getElementById("api-key");
+        if (!k.value) k.focus();
+      });
+    });
+    document.getElementById("test-key").addEventListener("click", async () => {
+      const base = document.getElementById("api-base").value.trim();
+      const key = document.getElementById("api-key").value.trim();
+      const model = document.getElementById("api-model").value.trim();
+      if (!key) { setStatus("الصق المفتاح أولًا.", false); return; }
+      setStatus("جارٍ التحقق…", null);
+      try {
+        const r = await window.MunjizLLM.verify({ base: base, key: key, model: model });
+        setStatus(r.message, !!r.ok);
+        if (r.ok) S.setSettings({ apiBase: base, apiKey: key, apiModel: model });
+      } catch (e) {
+        setStatus("تعذّر التحقق. تأكد من الاتصال ثم أعد المحاولة.", false);
+      }
     });
     document.getElementById("save-settings").addEventListener("click", () => {
       S.setSettings({
@@ -240,7 +285,7 @@
       '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0">' +
       "منجز وكيل ذكي يعمل داخل المتصفح: يضع خطة، وينفّذها بأدوات حقيقية (حساب، بحث، قراءة صفحات، برمجة، ملاحظات)، ويعرض كل خطوة أثناء تنفيذها." +
       "<br><br>لا حساب ولا خادم؛ التشغيلات محفوظة على جهازك. النموذج مجاني، لذا قد يستغرق الرد ثوانٍ وقد يبطؤ عند زيادة الاستخدام." +
-      "<br><br>الإصدار 1.2</p>");
+      "<br><br>الإصدار 2.1</p>");
   }
 
   /* ---------------- الرئيسية ---------------- */

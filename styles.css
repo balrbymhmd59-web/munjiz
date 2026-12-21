@@ -278,3 +278,11 @@ input, textarea, select { font-family: inherit; }
   box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
 }
 .toast[hidden] { display: none; }
+
+/* ---------- زر التحقق من المفتاح ---------- */
+.btn-check {
+  width: 100%; padding: 12px; border-radius: 999px;
+  background: var(--bg-soft); color: var(--text);
+  border: 1px solid var(--line); font-size: 14px; font-weight: 700;
+}
+.btn-check:active { transform: scale(.99); }

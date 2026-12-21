@@ -15,6 +15,16 @@
   const POLLI = "https://text.pollinations.ai/openai";
   const TIMEOUT_MS = 40000;
 
+  // إعدادات جاهزة لمزوّدين متوافقين مع OpenAI
+  const PRESETS = {
+    google: {
+      label: "Google AI Studio",
+      base: "https://generativelanguage.googleapis.com/v1beta/openai/",
+      model: "gemini-3.5-flash-lite"
+    },
+    openai: { label: "OpenAI", base: "https://api.openai.com/v1", model: "gpt-4o-mini" }
+  };
+
   // الأسرع الأول، والباقي احتياطي
   const TOOL_MODELS = ["scaledown/toolcall-fast:free", "scaledown/toolcall:free"];
   // موديلات النص: الأول بلا «تفكير» (أسرع بكتير)، واللي بعده بحدود أوسع
@@ -64,6 +74,96 @@
     return null;
   }
 
+  /* ---------------- أخطاء المزوّد بالعربي ---------------- */
+
+  // أخطاء المفتاح/الموديل بس هي اللي توقف التشغيل — غيرها بيرجع للموديل المجاني
+  function isKeyOrModelError(e) {
+    const s = e && e.status;
+    const detail = String((e && e.detail) || "");
+    if (s === 401 || s === 403 || s === 404) return true;
+    if (s === 400 && /api[ _-]?key|model/i.test(detail)) return true;
+    return false;
+  }
+
+  function providerError(e, model) {
+    const status = e && e.status;
+    const detail = String((e && e.detail) || (e && e.message) || "");
+    const keyish = /api[ _-]?key/i.test(detail) &&
+      /valid|invalid|expired|missing|incorrect|provide|pass|not found/i.test(detail);
+    const modelish = /model/i.test(detail) &&
+      /not found|does not exist|not supported|invalid|unknown|not available/i.test(detail);
+    let msg;
+    if (keyish || status === 401) {
+      msg = "المفتاح غير صحيح. انسخ المفتاح كاملًا وألصقه من جديد.";
+    } else if (status === 403) {
+      msg = "المفتاح مقبول لكن الخدمة رفضت الوصول (403). تأكد أن المفتاح يخص هذه الخدمة.";
+    } else if (modelish) {
+      msg = "الموديل غير متاح" + (model ? ": «" + model + "»" : "") + ". تأكد من اسم الموديل عند المزوّد.";
+    } else if (status === 404) {
+      msg = "العنوان غير صحيح (404). تأكد من رابط الخدمة، مثل https://generativelanguage.googleapis.com/v1beta/openai/";
+    } else if (status === 429) {
+      msg = "تجاوزت حدود الاستخدام الآن. انتظر دقيقة ثم أعد المحاولة.";
+    } else if (status >= 500) {
+      msg = "خدمة الموديل متوقفة الآن. أعد المحاولة بعد قليل.";
+    } else if (status === 400) {
+      msg = "رفضت الخدمة الطلب (400). تأكد من العنوان واسم الموديل.";
+    } else {
+      msg = "تعذّر الوصول إلى خدمة الموديل. تحقّق من الاتصال بالإنترنت.";
+    }
+    const err = new Error(msg);
+    err.userMessage = msg;
+    err.status = status;
+    err.provider = true;
+    return err;
+  }
+
+  async function listModels(base, key) {
+    try {
+      const url = String(base || "").replace(/\/+$/, "") + "/models";
+      const res = await fetch(url, { headers: key ? { Authorization: "Bearer " + key } : {} });
+      if (!res.ok) return [];
+      const j = await res.json();
+      const rows = j.data || j.models || [];
+      return rows
+        .map((m) => String(m.id || m.name || "").replace(/^models\//, ""))
+        .filter((id) => id && /flash|helium|mini|gpt-4o/i.test(id))
+        .slice(0, 3);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** تجربة المفتاح بطلب صغير جدًا قبل الاعتماد عليه */
+  async function verify(cfg) {
+    const base = String(cfg.base || "").trim();
+    const key = String(cfg.key || "").trim();
+    const model = String(cfg.model || "").trim();
+    if (!base) return { ok: false, message: "أدخل العنوان أولًا، أو اضغط «Google AI Studio» لتعبئته." };
+    if (!key) return { ok: false, message: "الصق المفتاح أولًا." };
+    if (!model) return { ok: false, message: "أدخل اسم الموديل، أو اضغط «Google AI Studio» لتعبئته." };
+    const url = base.replace(/\/+$/, "") + "/chat/completions";
+    try {
+      const data = await post(url, {
+        model: model,
+        messages: [{ role: "user", content: "اكتب كلمة: تم" }],
+        max_tokens: 12,
+        temperature: 0
+      }, key);
+      if (data && data.choices && data.choices[0]) {
+        return { ok: true, message: "المفتاح يعمل، والموديل يرد ✓" };
+      }
+      return { ok: false, message: "استجاب العنوان لكن بلا نتيجة مفهومة. تأكد من اسم الموديل." };
+    } catch (e) {
+      const baseMsg = providerError(e, model).userMessage || "تعذّر التحقق من المفتاح.";
+      let hint = "";
+      if (e && (e.status === 404 || /الموديل غير متاح/.test(baseMsg))) {
+        const list = await listModels(base, key);
+        if (list.length) hint = " المتاح على مفتاحك: " + list.join("، ") + ".";
+      }
+      return { ok: false, message: baseMsg + hint };
+    }
+  }
+
   function post(url, body, key, signal) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -77,8 +177,11 @@
     }).then(async (res) => {
       if (!res.ok) {
         let detail = "";
-        try { detail = (await res.text()).slice(0, 160); } catch (e) {}
-        throw new Error("HTTP " + res.status + " " + detail);
+        try { detail = (await res.text()).slice(0, 300); } catch (e) {}
+        const err = new Error("HTTP " + res.status + " " + detail);
+        err.status = res.status;
+        err.detail = detail;
+        throw err;
       }
       return res.json();
     }).finally(() => {
@@ -100,7 +203,14 @@
         body: JSON.stringify(Object.assign({ stream: true }, body, extra || {})),
         signal: controller.signal
       });
-      if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
+      if (!res.ok || !res.body) {
+        let detail = "";
+        try { detail = (await res.text()).slice(0, 300); } catch (e) {}
+        const err = new Error("HTTP " + res.status + " " + detail);
+        err.status = res.status;
+        err.detail = detail;
+        throw err;
+      }
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = "", text = "";
@@ -283,8 +393,8 @@
   const JSON_SUFFIX = '\n\nأعد JSON فقط بلا أي كلام آخر، بالشكل: {"steps":[{"title":"...","tool":"calc","args":{"expression":"..."}}]}';
 
   // خطة عبر موديل نصي بيرجع JSON (الأسرع في القياس)
-  async function planByJSON(p, goal, ctrl) {
-    const data = await post(p.url, {
+  async function planByJSON(p, goal, ctrl, plain) {
+    const body = {
       model: p.model,
       messages: [
         { role: "system", content: PLAN_SYS + JSON_SUFFIX },
@@ -292,9 +402,19 @@
       ],
       max_tokens: 500,
       temperature: 0.2,
-      response_format: { type: "json_object" },
       ...(p.noReason ? { reasoning: { enabled: false } } : {})
-    }, p.key, ctrl && ctrl.signal);
+    };
+    if (!plain) body.response_format = { type: "json_object" };
+    let data;
+    try {
+      data = await post(p.url, body, p.key, ctrl && ctrl.signal);
+    } catch (e) {
+      // بعض المزوّدين بيرفضوا response_format — بنعيد المحاولة من غيره
+      if (!plain && e && e.status === 400 && !/api key/i.test(String(e.detail || ""))) {
+        return planByJSON(p, goal, ctrl, true);
+      }
+      throw e;
+    }
     const msg = data && data.choices && data.choices[0] && data.choices[0].message;
     const obj = extractJSON((msg && msg.content) || "");
     if (!obj) return null;
@@ -326,7 +446,16 @@
     // بنجرب المسارين مع بعض وناخد أول خطة سليمة — أسرع من الانتظار بالترتيب
     const racers = [];
     const custom = customProvider();
-    if (custom) racers.push({ url: custom.url, key: custom.key, model: custom.model, kind: "json" });
+    if (custom) {
+      // لو حطّ مفتاحه بنفسه، بنجرّبه هو الأول لوحده عشان يشوف نتيجته فعلًا
+      try {
+        const res = await planByJSON(custom, goal, ctrl);
+        if (res) return res;
+      } catch (e) {
+        if (String(e && e.message) === "stopped") throw e;
+        if (isKeyOrModelError(e)) throw providerError(e, custom.model);
+      }
+    }
     racers.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", kind: "json", noReason: true });
     racers.push({ url: KILO, model: TOOL_MODELS[0], kind: "tool" });
     racers.push({ url: KILO, model: TOOL_MODELS[1], kind: "tool" });
@@ -486,6 +615,8 @@
         if (onReset) onReset(); // رد تالف أو عامي — نمسحه ونجرّب نموذجًا آخر
       } catch (e) {
         if (String(e && e.message) === "stopped") throw e;
+        // مفتاحه الخاص لو اترفض: نقوله السبب بدل ما نعدّي بصمت لموديل تاني
+        if (p.key && isKeyOrModelError(e)) throw providerError(e, p.model);
       }
     }
     if (best) return { text: best, model: "fallback" };
@@ -498,6 +629,10 @@
     fixCalc: fixCalc,
     answer: answer,
     checkArabic: checkArabic,
+    verify: verify,
+    listModels: listModels,
+    providerError: providerError,
+    presets: PRESETS,
     models: { tool: TOOL_MODELS, text: TEXT_MODELS }
   };
 })();
