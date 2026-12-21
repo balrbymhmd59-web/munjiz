@@ -24,6 +24,8 @@
   let active = null;                       // { runId, stop }
   let streamEl = null;                     // عنصر نص الجواب في الستريمنج
   let live = { active: false, text: "" };  // حالة الستريمنج الحالية
+  let installPrompt = null;                // حدث تثبيت التطبيق (كروم/أندرويد)
+  let installed = false;                   // اتثبّت خلاص؟
 
   /* ---------------- أدوات صغيرة ---------------- */
 
@@ -70,6 +72,67 @@
     toast(next === "dark" ? "المظهر الغامق" : "المظهر الفاتح");
   }
 
+  /* ---------------- التثبيت (PWA) ---------------- */
+
+  const isStandalone = () =>
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    window.navigator.standalone === true;
+
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+
+  function setupInstall() {
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      installPrompt = e;
+      refreshMenuIfOpen();
+    });
+    window.addEventListener("appinstalled", () => {
+      installed = true;
+      installPrompt = null;
+      toast("تم تثبيت منجز");
+    });
+  }
+
+  // لو القايمة مفتوحة، بنحدّثها عشان يظهر زرار التثبيت فورًا
+  function refreshMenuIfOpen() {
+    if (!sheet.hidden && sheetTitle.textContent === "القائمة") openMenu();
+  }
+
+  async function doInstall() {
+    if (installPrompt) {
+      installPrompt.prompt();
+      try {
+        const res = await installPrompt.userChoice;
+        if (res && res.outcome === "accepted") toast("جارٍ التثبيت…");
+      } catch (e) {}
+      installPrompt = null;
+      closeSheet();
+      return;
+    }
+    openInstallHelp();
+  }
+
+  function openInstallHelp() {
+    const ios = isIOS();
+    openSheet("تثبيت التطبيق",
+      (ios
+        ? '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0 0 14px">' +
+          "لتثبيت منجز على الآيفون من متصفح سفاري:" +
+          "<br>1) اضغط زر المشاركة في أسفل الشاشة (المربّع الذي يخرج منه سهم)." +
+          "<br>2) اختر «إضافة إلى الشاشة الرئيسية»." +
+          "<br>3) اضغط «إضافة» في أعلى الشاشة." +
+          "<br><br>بعدها يفتح منجز كتطبيق مستقل، بلا شريط عنوان." +
+          "</p>"
+        : '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0 0 14px">' +
+          "لتثبيت منجز على أندرويد من متصفح كروم:" +
+          "<br>1) اضغط قائمة النقاط الثلاث في أعلى المتصفح." +
+          "<br>2) اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»." +
+          "<br>3) أكّد التثبيت." +
+          "<br><br>بعدها يفتح منجز كتطبيق مستقل، بلا شريط عنوان." +
+          "</p>") +
+      (isStandalone() ? '<p class="hint">منجز مفتوح الآن كتطبيق مثبَّت.</p>' : ""));
+  }
+
   /* ---------------- أيقونات ---------------- */
 
   const ICON = {
@@ -79,7 +142,9 @@
     theme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.7 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1A1.6 1.6 0 0 0 16.5 5l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.5z"/></svg>',
     note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M9 12.5h7M9 16h5"/></svg>',
-    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 8.2v.2"/></svg>'
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 8.2v.2"/></svg>',
+    offline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M8.5 15.5a5 5 0 0 1 6.4-.6M5 12a10 10 0 0 1 4-2.3M15.5 9.6A10 10 0 0 1 19 12M12 19v.2"/></svg>',
+    install: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 4v10M8 10.5l4 4 4-4"/><path d="M5 18.5h14"/></svg>'
   };
 
   /* ---------------- الشيت ---------------- */
@@ -94,6 +159,12 @@
 
   /* ---------------- القائمة ---------------- */
 
+  // زرار التثبيت يظهر لو المتصفح عرض التثبيت، أو على آيفون (سفاري مش بيبعت الحدث)
+  function showInstallItem() {
+    if (isStandalone() || installed) return false;
+    return !!installPrompt || isIOS();
+  }
+
   function openMenu() {
     const dark = S.settings().theme === "dark";
     openSheet("القائمة",
@@ -102,7 +173,13 @@
       "<small>" + (dark ? "غامق" : "فاتح") + "</small></button>" +
       '<button class="menu-item" id="m-settings"><span class="ico">' + ICON.gear + "</span>الإعدادات</button>" +
       '<button class="menu-item" id="m-notes"><span class="ico">' + ICON.note + "</span>ملاحظاتي<small>" + S.notes().length + "</small></button>" +
+      (showInstallItem()
+        ? '<button class="menu-item" id="m-install"><span class="ico">' + ICON.install + "</span>ثبّت التطبيق<small>›</small></button>"
+        : "") +
       '<button class="menu-item" id="m-about"><span class="ico">' + ICON.info + "</span>عن منجز</button>");
+
+    const inst = document.getElementById("m-install");
+    if (inst) inst.addEventListener("click", doInstall);
 
     document.getElementById("m-runs").addEventListener("click", () => { closeSheet(); location.hash = "#/runs"; });
     document.getElementById("m-theme").addEventListener("click", () => { toggleTheme(); closeSheet(); });
@@ -182,11 +259,17 @@
       '<div class="title"></div>' +
       '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
-    view.innerHTML =
-      '<section class="home">' +
-      '<p class="hi">' + esc(weekdayGreeting()) + "</p>" +
-      '<p class="ask">كيف أستطيع مساعدتك اليوم؟</p>' +
-      "</section>";
+    view.innerHTML = navigator.onLine
+      ? '<section class="home">' +
+        '<p class="hi">' + esc(weekdayGreeting()) + "</p>" +
+        '<p class="ask">كيف أستطيع مساعدتك اليوم؟</p>' +
+        "</section>"
+      : '<section class="home offline">' +
+        '<div class="offline-mark">' + ICON.offline + "</div>" +
+        '<p class="ask">لا يوجد اتصال بالإنترنت</p>' +
+        '<p class="hi" style="margin-top:10px;font-size:15px;line-height:1.9">يمكنك فتح تشغيلاتك السابقة، أما بدء تشغيل جديد فيحتاج اتصالًا.</p>' +
+        '<a class="btn-ghost" href="#/runs" style="margin-top:18px;padding:12px 22px;border-radius:999px;background:var(--bg-soft);font-weight:700;font-size:14px">التشغيلات السابقة</a>' +
+        "</section>";
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
     updateSendButton();
@@ -227,6 +310,7 @@
     const goal = String(text == null ? goalInput.value : text).trim();
     if (goal.length < 3) { toast("اكتب هدفًا أولًا"); return; }
     if (active) { toast("هناك تشغيل قائم بالفعل"); return; }
+    if (!navigator.onLine) { toast("بدء تشغيل جديد يحتاج اتصالًا بالإنترنت"); return; }
 
     goalInput.value = "";
     updateSendButton();
@@ -429,6 +513,17 @@
     }
   });
 
+  window.addEventListener("online", () => { toast("عاد الاتصال"); route(); });
+  window.addEventListener("offline", () => { toast("انقطع الاتصال"); route(); });
+
+  setupInstall();
   applyTheme(S.settings().theme);
   route();
+
+  // تسجيل الـ Service Worker (يخلي التطبيق يفتح بسرعة ومن غير إنترنت)
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
+    });
+  }
 })();
