@@ -558,7 +558,10 @@
         chats.map((c) => {
           const last = S.lastRun(c.id);
           const working = S.chatRuns(c.id).some((r) => r.status === "running");
-          const preview = last ? String(last.answer || last.goal || "").replace(/\s+/g, " ").slice(0, 70) : "لا رسائل بعد";
+          const rawPreview = last ? String(last.answer || last.goal || "") : "";
+          const preview = rawPreview
+            ? rawPreview.split(/\r?\n/).map((l) => l.replace(/^\s*[-•*]\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean)[0].slice(0, 70)
+            : "لا رسائل بعد";
           return '<div class="chat-row">' +
             '<a class="chat-open" href="#/c/' + c.id + '">' +
             '<div class="txt"><div class="g">' + esc(c.title) + "</div>" +
