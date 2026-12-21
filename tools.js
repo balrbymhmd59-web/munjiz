@@ -201,15 +201,15 @@
           resolve(res);
         };
         const timer = setTimeout(
-          () => done({ ok: false, text: "الكود خد وقت أكتر من 3 ثواني واتوقف." }),
+          () => done({ ok: false, text: "استغرق الكود أكثر من ثلاث ثوانٍ فأُوقف." }),
           timeoutMs || 3000
         );
         w.onmessage = (e) => done(e.data);
-        w.onerror = (e) => done({ ok: false, text: "خطأ في تشغيل الكود: " + (e.message || "") });
+        w.onerror = (e) => done({ ok: false, text: "خطأ أثناء تشغيل الكود: " + (e.message || "") });
         w.postMessage(String(code || ""));
       } catch (e) {
         if (url) URL.revokeObjectURL(url);
-        resolve({ ok: false, text: "مش قادر أشغّل الكود هنا: " + (e.message || e) });
+        resolve({ ok: false, text: "تعذّر تشغيل الكود هنا: " + (e.message || e) });
       }
     });
   }
@@ -282,7 +282,7 @@
 
   async function searchWeb(query) {
     const q = String(query || "").trim();
-    if (!q) return { ok: false, text: "محتاج كلمة أو سؤال للبحث." };
+    if (!q) return { ok: false, text: "يلزم إدخال كلمة أو سؤال للبحث." };
 
     // (أ) نتايج ويب حقيقية عبر DuckDuckGo وقارئ jina (CORS مفتوح)
     try {
@@ -294,7 +294,7 @@
         const md = await res.text();
         const items = parseDDG(md);
         if (items.length) {
-          return { ok: true, text: "نتايج البحث عن «" + q + "»:\n\n" + formatResults(items.slice(0, 5)), items };
+          return { ok: true, text: "نتائج البحث عن «" + q + "»:\n\n" + formatResults(items.slice(0, 5)), items };
         }
       }
     } catch (e) { /* بنكمّل على ويكيبيديا */ }
@@ -307,26 +307,26 @@
       }
     } catch (e) {}
 
-    return { ok: false, text: "البحث مرجّعش نتايج دلوقتي. جرّب صياغة تانية أو استخدم أداة fetch على رابط مباشر." };
+    return { ok: false, text: "لم يُعد البحث نتائج الآن. جرّب صياغة أخرى أو استخدم أداة fetch على رابط مباشر." };
   }
 
   /* ---------------- 4) fetch: قراءة صفحة ---------------- */
 
   async function fetchPage(url) {
     let u = String(url || "").trim();
-    if (!u) return { ok: false, text: "محتاج رابط." };
+    if (!u) return { ok: false, text: "يلزم إدخال رابط." };
     if (!/^https?:\/\//i.test(u)) u = "https://" + u;
     try {
       const res = await fetchTimeout("https://r.jina.ai/" + u, 28000);
-      if (!res.ok) return { ok: false, text: "الصفحة مردّتش (" + res.status + ")." };
+      if (!res.ok) return { ok: false, text: "لم تُرجع الصفحة استجابة (" + res.status + ")." };
       const text = await res.text();
       // نشيل ترويسة jina ونقصّ النص لطول معقول
       const body = text.replace(/^Title:[\s\S]*?Markdown Content:\s*/i, "").trim();
       const trimmed = body.length > 2600 ? body.slice(0, 2600) + "\n…(النص مقطوع)" : body;
-      if (!trimmed) return { ok: false, text: "الصفحة ملهاش نص مقروء." };
+      if (!trimmed) return { ok: false, text: "لا يوجد نص مقروء في الصفحة." };
       return { ok: true, text: trimmed };
     } catch (e) {
-      return { ok: false, text: "مش قادر أفتح الرابط: " + (e.message || e) };
+      return { ok: false, text: "تعذّر فتح الرابط: " + (e.message || e) };
     }
   }
 
@@ -338,16 +338,16 @@
     const text = String((args && args.text) || "").trim();
 
     if (action === "save" || action === "add" || action === "create" || action === "write") {
-      if (!text) return { ok: false, text: "مفيش نص أحفظه." };
+      if (!text) return { ok: false, text: "لا يوجد نص لحفظه." };
       S.addNote(text);
-      return { ok: true, text: "اتحفظت في الملاحظات: " + text };
+      return { ok: true, text: "تم الحفظ في الملاحظات: " + text };
     }
     if (action === "clear") {
       S.clearNotes();
-      return { ok: true, text: "الملاحظات اتمسحت." };
+      return { ok: true, text: "تم مسح الملاحظات." };
     }
     const list = S.notes();
-    if (!list.length) return { ok: true, text: "الملاحظات فاضية." };
+    if (!list.length) return { ok: true, text: "لا توجد ملاحظات." };
     return {
       ok: true,
       text: "الملاحظات (" + list.length + "):\n" + list.slice(0, 12).map((n, i) => (i + 1) + ") " + n.text).join("\n")
@@ -397,7 +397,7 @@
           const v = evalMath((a && a.expression) || "");
           return { ok: true, text: fmtNum(v) };
         } catch (e) {
-          return { ok: false, text: "التعبير مش مفهوم: " + (e.message || e) };
+          return { ok: false, text: "التعبير غير مفهوم: " + (e.message || e) };
         }
       }
     },
@@ -443,7 +443,7 @@
           }
         }
       },
-      describe: (a) => "بحث في الويب عن: " + ((a && a.query) || "—"),
+      describe: (a) => "البحث في الويب عن: " + ((a && a.query) || "—"),
       run: (a) => searchWeb(a && a.query)
     },
 
@@ -569,9 +569,9 @@
     if (!tool) return { ok: false, text: "أداة غير معروفة: " + name };
     try {
       const res = await tool.run(args || {});
-      return res && typeof res.text === "string" ? res : { ok: false, text: "الأداة رجّعت نتيجة غير مفهومة." };
+      return res && typeof res.text === "string" ? res : { ok: false, text: "أعادت الأداة نتيجة غير مفهومة." };
     } catch (e) {
-      return { ok: false, text: "الأداة وقعت: " + (e && e.message ? e.message : e) };
+      return { ok: false, text: "تعذّر تنفيذ الأداة: " + (e && e.message ? e.message : e) };
     }
   }
 

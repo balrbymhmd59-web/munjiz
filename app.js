@@ -1,9 +1,10 @@
 /* ============================================================
-   منجز — الواجهة
+   منجز — الواجهة (نسخة نظيفة، بالفصحى)
    ------------------------------------------------------------
-   شاشات: جديد (كتابة الهدف) / التشغيل (الخطة + الخطوات live)
-   / تشغيلاتي / أنا (إعدادات + ملاحظات).
-   التوجيه بسيط بـ hash: #/new  #/runs  #/me  #/run/<id>
+   الرئيسية: ترحيب في النص، وكبسولة إدخال واحدة في الأسفل
+   (ميك + خانة + زر). القائمة في الهيدر فيها كل الحاجات الثانوية.
+   شاشة التشغيل: الهدف، سطور الخطوات (تفتح بالضغط)، والجواب الكبير.
+   التوجيه: #/new  #/runs  #/run/<id>
    ============================================================ */
 
 (function () {
@@ -11,62 +12,71 @@
   const T = window.MunjizTools;
   const view = document.getElementById("view");
   const topbar = document.getElementById("topbar");
-  const tabbar = document.getElementById("tabbar");
+  const composer = document.getElementById("composer");
+  const goalInput = document.getElementById("goal");
+  const sendBtn = document.getElementById("send-btn");
+  const micBtn = document.getElementById("mic-btn");
   const toastEl = document.getElementById("toast");
   const sheet = document.getElementById("sheet");
   const sheetTitle = document.getElementById("sheet-title");
   const sheetBody = document.getElementById("sheet-body");
 
-  let active = null; // { runId, stop } — التشغيل الشغال دلوقتي
-  let stickBottom = true;
+  let active = null;                       // { runId, stop }
+  let streamEl = null;                     // عنصر نص الجواب في الستريمنج
+  let live = { active: false, text: "" };  // حالة الستريمنج الحالية
 
   /* ---------------- أدوات صغيرة ---------------- */
 
-  function esc(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  }
+  const esc = (s) => String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.hidden = false;
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => { toastEl.hidden = true; }, 2400);
+    toast._t = setTimeout(() => { toastEl.hidden = true; }, 2200);
   }
 
   function fmtTime(ts) {
     if (!ts) return "";
     try {
-      return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+      return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
         .format(new Date(ts));
     } catch (e) { return ""; }
   }
 
-  function fmtSecs(ms) {
-    if (!ms) return "";
-    return ms < 1000 ? ms + "ms" : (ms / 1000).toFixed(1) + "ث";
+  const fmtSecs = (ms) => (!ms && ms !== 0 ? "" : ms < 1000 ? ms + " م.ث" : (ms / 1000).toFixed(1) + " ث");
+
+  const STATUS = { running: "جارٍ", done: "مكتمل", stopped: "متوقف", error: "تعذّر" };
+
+  /* ---------------- المظهر ---------------- */
+
+  function applyTheme(theme) {
+    const t = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = t;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", t === "dark" ? "#0a0912" : "#ffffff");
   }
 
-  const ICONS = {
-    calc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>',
-    js: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4c-2 0-3 1-3 3v2c0 1-1 2-2 2 1 0 2 1 2 2v3c0 2 1 3 3 3M15 4c2 0 3 1 3 3v2c0 1 1 2 2 2-1 0-2 1-2 2v3c0 2-1 3-3 3"/></svg>',
-    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
-    fetch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 3 2.6 14 0 17M12 3.5c-2.6 3-2.6 14 0 17"/></svg>',
-    notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>',
-    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
-    finish: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4.5 12.5l5 5 10-11"/></svg>',
-    run: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 4.5l12 7.5-12 7.5z"/></svg>'
+  function toggleTheme() {
+    const next = S.settings().theme === "dark" ? "light" : "dark";
+    S.setSettings({ theme: next });
+    applyTheme(next);
+    toast(next === "dark" ? "المظهر الغامق" : "المظهر الفاتح");
+  }
+
+  /* ---------------- أيقونات ---------------- */
+
+  const ICON = {
+    menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>',
+    runs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+    theme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.7 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1A1.6 1.6 0 0 0 16.5 5l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.5z"/></svg>',
+    note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M9 12.5h7M9 16h5"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 8.2v.2"/></svg>'
   };
-
-  function toolIcon(name) { return ICONS[name] || ICONS.run; }
-
-  function statusPill(run) {
-    if (run.status === "running") return '<span class="pill live"><span class="dot"></span>شغال</span>';
-    if (run.status === "done") return '<span class="pill done"><span class="dot"></span>خلص</span>';
-    if (run.status === "stopped") return '<span class="pill stopped"><span class="dot"></span>اتوقف</span>';
-    return '<span class="pill err"><span class="dot"></span>مشكلة</span>';
-  }
 
   /* ---------------- الشيت ---------------- */
 
@@ -75,207 +85,242 @@
     sheetBody.innerHTML = html;
     sheet.hidden = false;
   }
-  function closeSheet() { sheet.hidden = true; }
-  sheet.addEventListener("click", (e) => {
-    if (e.target.closest("[data-close-sheet]")) closeSheet();
-  });
+  const closeSheet = () => { sheet.hidden = true; };
+  sheet.addEventListener("click", (e) => { if (e.target.closest("[data-close-sheet]")) closeSheet(); });
 
-  /* ---------------- الهيدر والتاب بار ---------------- */
+  /* ---------------- القائمة ---------------- */
 
-  function setTopbar(html) { topbar.innerHTML = html; }
+  function openMenu() {
+    const dark = S.settings().theme === "dark";
+    openSheet("القائمة",
+      '<button class="menu-item" id="m-runs"><span class="ico">' + ICON.runs + "</span>التشغيلات السابقة<small>" + S.runs().length + "</small></button>" +
+      '<button class="menu-item" id="m-theme"><span class="ico">' + ICON.theme + "</span>المظهر" +
+      "<small>" + (dark ? "غامق" : "فاتح") + "</small></button>" +
+      '<button class="menu-item" id="m-settings"><span class="ico">' + ICON.gear + "</span>الإعدادات</button>" +
+      '<button class="menu-item" id="m-notes"><span class="ico">' + ICON.note + "</span>ملاحظاتي<small>" + S.notes().length + "</small></button>" +
+      '<button class="menu-item" id="m-about"><span class="ico">' + ICON.info + "</span>عن منجز</button>");
 
-  function setTab(name) {
-    tabbar.querySelectorAll(".tab").forEach((t) => {
-      t.classList.toggle("active", t.dataset.tab === name);
+    document.getElementById("m-runs").addEventListener("click", () => { closeSheet(); location.hash = "#/runs"; });
+    document.getElementById("m-theme").addEventListener("click", () => { toggleTheme(); closeSheet(); });
+    document.getElementById("m-settings").addEventListener("click", openSettings);
+    document.getElementById("m-notes").addEventListener("click", openNotes);
+    document.getElementById("m-about").addEventListener("click", openAbout);
+  }
+
+  function openSettings() {
+    const s = S.settings();
+    openSheet("الإعدادات",
+      '<div class="field"><label>سرعة الرد</label><div class="seg" id="seg-speed">' +
+      '<button data-q="fast" class="' + (s.quality !== "high" ? "on" : "") + '">أسرع</button>' +
+      '<button data-q="high" class="' + (s.quality === "high" ? "on" : "") + '">أدق</button></div>' +
+      '<p class="hint">الوضع الافتراضي هو «أسرع». اختر «أدق» إذا كانت الردود ضعيفة.</p></div>' +
+      '<div class="field"><label>أقصى عدد خطوات</label><select id="sel-steps">' +
+      [3, 4, 5, 6, 8].map((n) => '<option value="' + n + '"' + (Number(s.maxSteps) === n ? " selected" : "") + ">" + n + "</option>").join("") +
+      "</select></div>" +
+      '<div class="field"><label>مفتاحك الخاص (اختياري)</label>' +
+      '<input id="api-base" placeholder="https://api.openai.com/v1" value="' + esc(s.apiBase) + '" dir="ltr">' +
+      '<input id="api-key" type="password" placeholder="sk-..." value="' + esc(s.apiKey) + '" dir="ltr" style="margin-top:8px">' +
+      '<input id="api-model" placeholder="gpt-4o-mini" value="' + esc(s.apiModel) + '" dir="ltr" style="margin-top:8px">' +
+      '<p class="hint">إذا أدخلته، سيستخدمه منجز بدل النموذج المجاني. يُحفظ على جهازك فقط.</p></div>' +
+      '<button class="btn-wide" id="save-settings">حفظ</button>');
+
+    sheetBody.querySelectorAll("#seg-speed button").forEach((b) => {
+      b.addEventListener("click", () => {
+        S.setSettings({ quality: b.dataset.q });
+        sheetBody.querySelectorAll("#seg-speed button").forEach((x) => x.classList.toggle("on", x === b));
+      });
+    });
+    document.getElementById("save-settings").addEventListener("click", () => {
+      S.setSettings({
+        maxSteps: Number(document.getElementById("sel-steps").value),
+        apiBase: document.getElementById("api-base").value.trim(),
+        apiKey: document.getElementById("api-key").value.trim(),
+        apiModel: document.getElementById("api-model").value.trim()
+      });
+      closeSheet();
+      toast("تم الحفظ");
     });
   }
 
-  const BRAND_MARK =
-    '<div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round">' +
-    '<circle cx="12" cy="12" r="3.2" fill="#fff" stroke="none"/>' +
-    '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>' +
-    "</svg></div>";
+  function openNotes() {
+    const notes = S.notes();
+    openSheet("ملاحظاتي",
+      notes.length
+        ? notes.slice(0, 30).map((n) => '<div class="note-item">' + esc(n.text) + "<time>" + esc(fmtTime(n.at)) + "</time></div>").join("") +
+          '<button class="menu-item" id="clear-notes" style="color:var(--danger)">مسح الملاحظات</button>'
+        : '<p class="empty">لا توجد ملاحظات بعد. أداة «ملاحظات» تحفظ هنا عندما تطلب منها ذلك.</p>');
+    const clr = document.getElementById("clear-notes");
+    if (clr) clr.addEventListener("click", () => { S.clearNotes(); openNotes(); toast("تم المسح"); });
+  }
 
-  /* ---------------- شاشة: جديد ---------------- */
+  function openAbout() {
+    openSheet("عن منجز",
+      '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0">' +
+      "منجز وكيل ذكي يعمل داخل المتصفح: يضع خطة، وينفّذها بأدوات حقيقية (حساب، بحث، قراءة صفحات، برمجة، ملاحظات)، ويعرض كل خطوة أثناء تنفيذها." +
+      "<br><br>لا حساب ولا خادم؛ التشغيلات محفوظة على جهازك. النموذج مجاني، لذا قد يستغرق الرد ثوانٍ وقد يبطؤ عند زيادة الاستخدام." +
+      "<br><br>الإصدار 1.2</p>");
+  }
 
-  const EXAMPLES = [
-    "احسب 17% من 2450 وقولي الناتج",
-    "ابحث عن أسعار الذهب النهاردة في مصر ولخّصها",
-    "اعرف عدد سكان اليابان وأكبر 3 مدن فيها",
-    "احسب الفرق بين 12 مارس و 4 يوليو",
-    "خزّن في الملاحظات: مقابلة يوم الأحد 5 العصر"
-  ];
+  /* ---------------- الرئيسية ---------------- */
 
-  function renderNew() {
-    setTab("new");
-    setTopbar(
-      '<div class="brand">' + BRAND_MARK +
-      '<div><h1>منجز</h1><small>وكيلك الذكي — بيخطط وينفّذ</small></div></div>'
-    );
-    const toolsRow = T.names
-      .map((n) => '<div class="tool-pill">' + toolIcon(n) + "<span>" + esc(T.TOOLS[n].label) + "</span></div>")
-      .join("");
+  function weekdayGreeting() {
+    try {
+      const day = new Intl.DateTimeFormat("ar-EG", { weekday: "long" }).format(new Date());
+      return "نتمنى لك يوم " + day + " سعيدًا";
+    } catch (e) {
+      return "أهلاً بك";
+    }
+  }
+
+  function renderHome() {
+    composer.hidden = false;
+    topbar.innerHTML =
+      '<div class="title"></div>' +
+      '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
     view.innerHTML =
-      '<section class="hero">' +
-      "<h2>قول الهدف، و<span>منجز</span> يخلّصه خطوة خطوة</h2>" +
-      "<p>بيكتب خطة، وينفّذها بأدوات حقيقية، وتشوف كل خطوة وهي بتحصل — بحث، حساب، كود، وملاحظات.</p>" +
-      "</section>" +
-      '<div class="goal-box">' +
-      '<textarea id="goal" placeholder="اكتب هدفك هنا… مثال: اعرف سعر الدولار النهاردة واحسب 200 دولار بكام جنيه" maxlength="400"></textarea>' +
-      '<div class="goal-foot"><span class="goal-count" id="goal-count">0 / 400</span>' +
-      '<button class="btn-primary" id="start-btn">ابدأ التنفيذ</button></div>' +
-      "</div>" +
-      '<div class="section-title"><span>جرّب واحدة من دي</span></div>' +
-      '<div class="chips">' + EXAMPLES.map((e) => '<button class="chip" data-example="' + esc(e) + '">' + esc(e) + "</button>").join("") + "</div>" +
-      '<div class="section-title"><span>الأدوات اللي بيشتغل بيها</span></div>' +
-      '<div class="tools-row">' + toolsRow + "</div>" +
-      '<p class="foot-note">كل حاجة بتشتغل في المتصفح — مفيش حساب ولا سيرفر، وتشغيلاتك محفوظة على جهازك.<br>الموديل مجاني، فالرد ممكن ياخد من ثواني لحد نص دقيقة.</p>';
+      '<section class="home">' +
+      '<p class="hi">' + esc(weekdayGreeting()) + "</p>" +
+      '<p class="ask">كيف أستطيع مساعدتك اليوم؟</p>' +
+      "</section>";
 
-    const ta = document.getElementById("goal");
-    const count = document.getElementById("goal-count");
-    ta.addEventListener("input", () => {
-      count.textContent = ta.value.length + " / 400";
-    });
-    ta.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) startRun(ta.value);
-    });
-    document.getElementById("start-btn").addEventListener("click", () => startRun(ta.value));
-    view.querySelectorAll("[data-example]").forEach((b) => {
+    document.getElementById("menu-btn").addEventListener("click", openMenu);
+    updateSendButton();
+    if (!goalInput.value) goalInput.placeholder = "اسأل منجز";
+  }
+
+  function updateSendButton() {
+    const has = goalInput.value.trim().length > 0;
+    sendBtn.classList.toggle("accent", has);
+    sendBtn.innerHTML = has
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  }
+
+  function openExamples() {
+    const examples = [
+      "احسب 17% من 2450 وأخبرني بالناتج",
+      "ما عدد سكان اليابان وأكبر ثلاث مدن فيها؟",
+      "ابحث عن سعر الدولار اليوم في مصر واحسب 200 دولار بالجنيه",
+      "احسب الفرق بين 12 مارس و4 يوليو",
+      "سجّل في الملاحظات: مقابلة يوم الأحد الساعة الخامسة"
+    ];
+    openSheet("أمثلة",
+      examples.map((e, i) => '<button class="menu-item" data-ex="' + i + '">' + esc(e) + "</button>").join(""));
+    sheetBody.querySelectorAll("[data-ex]").forEach((b) => {
       b.addEventListener("click", () => {
-        ta.value = b.dataset.example;
-        count.textContent = ta.value.length + " / 400";
-        ta.focus();
+        goalInput.value = examples[Number(b.dataset.ex)];
+        closeSheet();
+        updateSendButton();
+        goalInput.focus();
       });
     });
   }
 
   /* ---------------- بدء تشغيل ---------------- */
 
-  function startRun(goalText) {
-    const goal = String(goalText || "").trim();
-    if (goal.length < 4) { toast("اكتب هدف واضح الأول"); return; }
-    if (active) { toast("فيه تشغيل شغال بالفعل"); return; }
+  function startRun(text) {
+    const goal = String(text == null ? goalInput.value : text).trim();
+    if (goal.length < 3) { toast("اكتب هدفًا أولًا"); return; }
+    if (active) { toast("هناك تشغيل قائم بالفعل"); return; }
+
+    goalInput.value = "";
+    updateSendButton();
 
     const started = window.MunjizAgent.start(goal, {
       onRun: (run) => { location.hash = "#/run/" + run.id; },
       onPlan: refreshRun,
       onStep: refreshRun,
       onStepDone: refreshRun,
-      onAnswer: refreshRun,
-      onEnd: () => { active = null; refreshRun(); }
+      onAnswerStart: () => { live = { active: true, text: "" }; refreshRun(); },
+      onAnswerDelta: (run, full) => {
+        live.text = full;
+        if (streamEl) streamEl.textContent = full;
+        else refreshRun();
+      },
+      onAnswerReset: () => { live.text = ""; if (streamEl) streamEl.textContent = ""; },
+      onEnd: () => { active = null; live = { active: false, text: "" }; refreshRun(); }
     });
     active = { runId: started.run.id, stop: started.stop };
   }
 
-  /* ---------------- شاشة: التشغيل ---------------- */
+  /* ---------------- شاشة التشغيل ---------------- */
 
-  function runStepHTML(step) {
+  function stepHTML(step, openSet) {
     const tool = T.TOOLS[step.tool];
     const label = tool ? tool.label : step.tool;
+    const cls = "step " + (step.status === "running" ? "running" : step.status === "failed" ? "failed" : "done") +
+      (openSet[step.n] ? " open" : "");
     const argsText = step.tool === "clock" ? "" : JSON.stringify(step.args || {});
-    const args = argsText && argsText !== "{}" ? '<div class="args">' + esc(argsText.slice(0, 220)) + "</div>" : "";
-    const result = step.result
-      ? '<div class="result" data-result>' + esc(step.result.slice(0, 1400)) + "</div>" +
-        '<div class="result-actions"><button class="mini-btn" data-full="' + step.n + '">النتيجة كاملة</button></div>'
-      : "";
-    const statusClass = step.status === "running" ? "running" : step.status === "failed" ? "failed" : "done";
-    const ms = step.status === "running" ? "" : fmtSecs(step.ms);
-
     return (
-      '<article class="step ' + statusClass + '">' +
-      '<div class="step-head">' +
-      '<div class="step-num">' + (step.status === "done" ? "✓" : step.status === "failed" ? "!" : step.n) + "</div>" +
-      '<span class="tool-badge">' + toolIcon(step.tool) + esc(label) + "</span>" +
-      '<span class="spacer"></span>' +
-      (step.status === "running"
-        ? '<span class="dots"><i></i><i></i><i></i></span>'
-        : '<span class="step-ms">' + esc(ms) + "</span>") +
-      "</div>" +
-      '<p class="thought">' + esc(step.thought || (tool ? tool.label : "")) + "</p>" +
-      args +
-      result +
-      "</article>"
+      '<div class="' + cls + '" data-step="' + step.n + '">' +
+      '<button class="step-line">' +
+      '<span class="step-mark">' + (step.status === "running" ? "<i></i>" : step.status === "failed" ? "!" : "✓") + "</span>" +
+      '<span class="step-title">' + esc(step.title || label) + "</span>" +
+      '<span class="step-tool">' + (step.status === "running" ? "جارٍ" : esc(fmtSecs(step.ms))) + "</span>" +
+      '<span class="step-chevron">›</span>' +
+      "</button>" +
+      '<div class="step-detail">' +
+      (argsText && argsText !== "{}" ? '<div class="args">' + esc(argsText.slice(0, 240)) + "</div>" : "") +
+      '<div class="result">' + esc(step.result || (step.status === "running" ? "جارٍ التنفيذ…" : "لا نتيجة")) + "</div>" +
+      "</div></div>"
     );
-  }
-
-  function runBodyHTML(run) {
-    const planBox = (run.plan && run.plan.length)
-      ? '<div class="card" id="plan-box">' +
-        '<div class="card-head"><h3>الخطة</h3><span class="spacer"></span>' +
-        '<span class="pill">' + run.plan.length + " خطوات</span></div>" +
-        (run.planThought ? '<p class="thought" style="margin-bottom:10px">' + esc(run.planThought) + "</p>" : "") +
-        '<ol class="plan-steps">' +
-        run.plan.map((s, i) =>
-          '<li class="plan-step"><div class="plan-num">' + (i + 1) + "</div>" +
-          '<div><div class="plan-text">' + esc(s.title) + '</div><div class="plan-tool">' + esc(s.tool) + "</div></div></li>"
-        ).join("") +
-        "</ol></div>"
-      : "";
-
-    const stepsBox = run.steps && run.steps.length
-      ? '<div class="section-title"><span>الخطوات</span><span>' + run.steps.length + "</span></div>" +
-        '<div class="timeline" id="steps">' + run.steps.map(runStepHTML).join("") + "</div>"
-      : '<div id="steps"></div>';
-
-    const running = run.status === "running";
-    const lastStep = run.steps && run.steps[run.steps.length - 1];
-    const thinking = running
-      ? '<div class="thinking" id="thinking"><span class="dots"><i></i><i></i><i></i></span>' +
-        "<span>" + (lastStep && lastStep.status === "running"
-          ? "بينفّذ «" + esc((T.TOOLS[lastStep.tool] || {}).label || lastStep.tool) + "»…"
-          : run.plan && run.plan.length ? "بيفكر في الخطوة الجاية…" : "بيخطّط للهدف…") + "</span></div>"
-      : "";
-
-    const answer = run.answer
-      ? '<div class="answer"><h3>الجواب النهائي</h3><div class="answer-text">' +
-        esc(run.answer).replace(/\n/g, "<br>") + "</div></div>"
-      : "";
-
-    const stopBar = running
-      ? '<div style="margin-top:6px"><button class="btn-danger" id="stop-btn">إيقاف التشغيل</button></div>'
-      : '<div style="display:flex;gap:8px;margin-top:6px">' +
-        '<button class="btn-ghost" id="again-btn" style="flex:1">تشغيل تاني</button>' +
-        '<button class="btn-ghost" id="new-btn" style="flex:1">هدف جديد</button></div>';
-    return planBox + stepsBox + thinking + answer + stopBar +
-      '<p class="foot-note">' + (run.model ? "الموديل: " + esc(run.model) + " · " : "") +
-      "بدأ " + esc(fmtTime(run.createdAt)) + "</p>";
   }
 
   function renderRun(runId) {
     const run = S.getRun(runId);
-    setTab("runs");
+    composer.hidden = true;
     if (!run) {
-      setTopbar('<div class="brand">' + BRAND_MARK + "<div><h1>منجز</h1></div></div>");
-      view.innerHTML = '<div class="empty">التشغيل ده مش موجود.<br><br><a class="btn-ghost" href="#/runs">رجوع لتشغيلاتي</a></div>';
+      topbar.innerHTML = '<div class="title"><b>منجز</b></div>';
+      view.innerHTML = '<p class="empty">هذا التشغيل غير موجود.</p>';
       return;
     }
-    setTopbar(
-      '<a class="icon-btn" href="#/runs" aria-label="رجوع">→</a>' +
-      '<div class="brand" style="flex:1;min-width:0"><div style="min-width:0">' +
-      '<div class="goal-mini">' + esc(run.goal) + "</div>" +
-      '<small>' + esc(fmtTime(run.createdAt)) + "</small></div></div>" +
-      statusPill(run)
-    );
 
-    view.innerHTML = '<div id="run-body">' + runBodyHTML(run) + "</div>";
-    wireRun(run);
-    if (stickBottom) window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-  }
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/runs" aria-label="رجوع">' + ICON.back + "</a>" +
+      '<div class="title"><b>' + STATUS[run.status] + "</b><span>" + esc(fmtTime(run.createdAt)) + "</span></div>" +
+      '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
-  function wireRun(run) {
-    const body = document.getElementById("run-body");
-    if (!body) return;
+    const openSet = {};
+    view.querySelectorAll(".step.open").forEach((el) => { openSet[el.dataset.step] = true; });
+
+    const running = run.status === "running";
+    const steps = (run.steps || []).map((s) => stepHTML(s, openSet)).join("");
+    const answerText = run.answer || (live.active ? live.text : "");
+    const answerBlock = answerText
+      ? '<div class="answer"><h3>الجواب</h3><div class="answer-text' +
+        (live.active && !run.answer ? " streaming" : "") + '" id="answer-text">' + esc(answerText) + "</div></div>"
+      : "";
+
+    const thinking = running
+      ? '<div class="thinking"><span class="dots"><i></i><i></i><i></i></span><span>' +
+        (!run.plan ? "يضع الخطة…" : (run.steps.length && run.steps[run.steps.length - 1].status === "running" ? "ينفّذ…" : "يكتب الجواب…")) +
+        '</span><button class="stop" id="stop-btn">إيقاف</button></div>'
+      : "";
+
+    const foot = running
+      ? ""
+      : '<div class="run-foot"><button id="again-btn">تشغيل مرة أخرى</button><button id="new-btn">هدف جديد</button></div>' +
+        '<p class="small-note">' + (run.totalMs ? "استغرق " + fmtSecs(run.totalMs) + " · " : "") + esc(run.model || "") + "</p>";
+
+    view.innerHTML =
+      '<div class="run-goal">' + esc(run.goal) + "</div>" +
+      '<div class="run-meta">' + (run.plan && run.plan.length ? run.plan.length + " خطوات" : "من دون خطوات") + "</div>" +
+      '<div class="steps" id="steps">' + steps + "</div>" +
+      thinking + answerBlock + foot;
+
+    document.getElementById("menu-btn").addEventListener("click", openMenu);
+    streamEl = document.getElementById("answer-text");
+
+    view.querySelectorAll(".step-line").forEach((btn) => {
+      btn.addEventListener("click", () => btn.closest(".step").classList.toggle("open"));
+    });
 
     const stop = document.getElementById("stop-btn");
     if (stop) {
       stop.addEventListener("click", () => {
-        if (active && active.runId === run.id && active.stop) {
-          active.stop();
-          toast("بنوقف…");
-        } else {
-          toast("التشغيل ده مش شغال دلوقتي — جرّب «تشغيل تاني»");
-        }
+        if (active && active.runId === run.id) { active.stop(); toast("جارٍ الإيقاف…"); }
+        else toast("هذا التشغيل غير قائم الآن");
       });
     }
     const again = document.getElementById("again-btn");
@@ -283,18 +328,7 @@
     const nb = document.getElementById("new-btn");
     if (nb) nb.addEventListener("click", () => { location.hash = "#/new"; });
 
-    body.querySelectorAll("[data-full]").forEach((b) => {
-      b.addEventListener("click", () => {
-        const n = Number(b.dataset.full);
-        const step = run.steps.find((s) => s.n === n);
-        if (!step) return;
-        openSheet(
-          "نتيجة الخطوة " + n + " — " + ((T.TOOLS[step.tool] || {}).label || step.tool),
-          '<div class="args">' + esc(JSON.stringify(step.args || {}, null, 1)) + "</div>" +
-          '<div class="result tall" style="max-height:none">' + esc(step.result || "(مفيش نتيجة)") + "</div>"
-        );
-      });
-    });
+    if (running) window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
   }
 
   function refreshRun() {
@@ -302,151 +336,94 @@
     renderRun(location.hash.slice(6));
   }
 
-  // نثبّت على آخر الشاشة طول ما إحنا تحت
-  window.addEventListener("scroll", () => {
-    const nearBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
-    stickBottom = nearBottom;
-  }, { passive: true });
-
-  /* ---------------- شاشة: تشغيلاتي ---------------- */
+  /* ---------------- التشغيلات ---------------- */
 
   function renderRuns() {
-    setTab("runs");
-    setTopbar(
-      '<div class="brand">' + BRAND_MARK + '<div><h1>تشغيلاتي</h1><small>كل اللي منجز عمله</small></div></div>'
-    );
+    composer.hidden = true;
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
+      '<div class="title"><b>التشغيلات السابقة</b></div>' +
+      '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
+
     const runs = S.runs();
-    if (!runs.length) {
-      view.innerHTML = '<div class="empty">لسه مفيش تشغيلات.<br>ابدأ هدف من تبويب «جديد» وهتلاقيه هنا.</div>';
-      return;
-    }
-    view.innerHTML =
-      '<div class="section-title"><span>' + runs.length + " تشغيل</span>" +
-      '<button class="mini-btn muted" id="clear-runs">مسح الكل</button></div>' +
-      runs.map((r) =>
-        '<a class="run-item" href="#/run/' + r.id + '">' +
-        '<div class="run-icon">' + ICONS.run + "</div>" +
-        '<div class="run-body"><div class="run-goal">' + esc(r.goal) + "</div>" +
-        '<div class="run-meta">' + statusPill(r) + "<span>" + esc(fmtTime(r.createdAt)) + "</span>" +
-        "<span>" + (r.steps ? r.steps.length : 0) + " خطوة</span></div></div>" +
-        '<div class="run-chevron">‹</div></a>'
-      ).join("");
+    view.innerHTML = runs.length
+      ? '<div class="runs-title">' + runs.length + " تشغيلًا</div>" +
+        runs.map((r) =>
+          '<a class="run-row" href="#/run/' + r.id + '">' +
+          '<div class="txt"><div class="g">' + esc(r.goal) + "</div>" +
+          '<div class="m">' + STATUS[r.status] + " · " + esc(fmtTime(r.createdAt)) +
+          (r.totalMs ? " · " + fmtSecs(r.totalMs) : "") + "</div></div>" +
+          '<div class="chev">‹</div></a>'
+        ).join("")
+      : '<p class="empty">لا توجد تشغيلات بعد.<br>ابدأ بهدف جديد من الشاشة الرئيسية.</p>';
 
-    const clr = document.getElementById("clear-runs");
-    if (clr) {
-      clr.addEventListener("click", () => {
-        openSheet("مسح كل التشغيلات؟",
-          '<p class="thought">ده هيمسح كل التشغيلات المحفوظة على الجهاز، ومش هينفع نرجّعها.</p>' +
-          '<button class="btn-danger" id="confirm-clear">امسح الكل</button>');
-        document.getElementById("confirm-clear").addEventListener("click", () => {
-          S.clearRuns();
-          closeSheet();
-          renderRuns();
-          toast("اتمسحت");
-        });
-      });
-    }
+    document.getElementById("menu-btn").addEventListener("click", openMenu);
   }
 
-  /* ---------------- شاشة: أنا ---------------- */
+  /* ---------------- الصوت ---------------- */
 
-  function renderMe() {
-    setTab("me");
-    setTopbar('<div class="brand">' + BRAND_MARK + '<div><h1>أنا</h1><small>الإعدادات والملاحظات</small></div></div>');
-    const s = S.settings();
-    const notes = S.notes();
-
-    view.innerHTML =
-      '<div class="card">' +
-      '<div class="card-head"><h3>جودة الردود</h3></div>' +
-      '<div class="seg" id="quality-seg">' +
-      '<button data-q="fast" class="' + (s.quality !== "high" ? "on" : "") + '">أسرع رد</button>' +
-      '<button data-q="high" class="' + (s.quality === "high" ? "on" : "") + '">جودة أعلى</button>' +
-      "</div>" +
-      '<p class="hint" style="color:var(--dim);font-size:11.5px;margin-top:8px;line-height:1.7">«أسرع رد» بيستخدم موديل سريع، و«جودة أعلى» بيجرّب موديل أقوى شوية (أبطأ).</p>' +
-      "</div>" +
-
-      '<div class="card">' +
-      '<div class="field"><label>أقصى عدد خطوات في التشغيل</label>' +
-      '<select id="max-steps">' +
-      [4, 6, 8, 10, 12].map((n) => '<option value="' + n + '"' + (Number(s.maxSteps) === n ? " selected" : "") + ">" + n + " خطوات</option>").join("") +
-      "</select>" +
-      '<p class="hint">كل خطوة نداء للموديل + تنفيذ أداة.</p></div>' +
-      "</div>" +
-
-      '<div class="card">' +
-      '<div class="card-head"><h3>ملاحظاتي</h3><span class="spacer"></span>' +
-      (notes.length ? '<button class="mini-btn muted" id="clear-notes">مسح</button>' : "") + "</div>" +
-      (notes.length
-        ? notes.slice(0, 12).map((n) =>
-            '<div class="note-item">' + esc(n.text) + "<time>" + esc(fmtTime(n.at)) + "</time></div>"
-          ).join("")
-        : '<p class="hint">لسه فاضية. أداة «ملاحظات» بتسجّل هنا لما تطلب منها في هدف.</p>') +
-      "</div>" +
-
-      '<div class="card">' +
-      '<div class="card-head"><h3>مفتاحك الخاص (اختياري)</h3></div>' +
-      '<div class="field"><label>عنوان الـ API</label>' +
-      '<input id="api-base" placeholder="https://api.openai.com/v1" value="' + esc(s.apiBase) + '" dir="ltr"></div>' +
-      '<div class="field"><label>المفتاح</label>' +
-      '<input id="api-key" type="password" placeholder="sk-..." value="' + esc(s.apiKey) + '" dir="ltr"></div>' +
-      '<div class="field"><label>اسم الموديل</label>' +
-      '<input id="api-model" placeholder="gpt-4o-mini" value="' + esc(s.apiModel) + '" dir="ltr"></div>' +
-      '<p class="hint">لو حطيت مفتاحك، منجز هيستخدمه الأول بدل الموديل المجاني. المفتاح بيتحفظ على جهازك بس.</p>' +
-      '<button class="btn-ghost" id="save-api" style="margin-top:6px">حفظ</button>' +
-      "</div>" +
-
-      '<p class="foot-note">منجز — نسخة 1.0<br>واجهة عربية، تشغيل في المتصفح، مفيش حسابات ولا تتبّع.</p>';
-
-    view.querySelectorAll("#quality-seg button").forEach((b) => {
-      b.addEventListener("click", () => {
-        S.setSettings({ quality: b.dataset.q });
-        renderMe();
-      });
-    });
-    document.getElementById("max-steps").addEventListener("change", (e) => {
-      S.setSettings({ maxSteps: Number(e.target.value) });
-      toast("اتحفظ");
-    });
-    const cn = document.getElementById("clear-notes");
-    if (cn) cn.addEventListener("click", () => { S.clearNotes(); renderMe(); toast("الملاحظات اتمسحت"); });
-    document.getElementById("save-api").addEventListener("click", () => {
-      S.setSettings({
-        apiBase: document.getElementById("api-base").value.trim(),
-        apiKey: document.getElementById("api-key").value.trim(),
-        apiModel: document.getElementById("api-model").value.trim()
-      });
-      toast("اتحفظ");
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    micBtn.style.display = "none";
+  } else {
+    let rec = null, listening = false;
+    micBtn.addEventListener("click", () => {
+      if (listening && rec) { try { rec.stop(); } catch (e) {} return; }
+      try {
+        rec = new SR();
+        rec.lang = "ar-SA";
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.onresult = (e) => {
+          let text = "";
+          for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
+          goalInput.value = text.trim();
+          updateSendButton();
+        };
+        rec.onend = () => { listening = false; micBtn.classList.remove("accent"); };
+        rec.onerror = () => { listening = false; micBtn.classList.remove("accent"); };
+        rec.start();
+        listening = true;
+        micBtn.classList.add("accent");
+      } catch (e) {
+        toast("تعذّر تشغيل الميكروفون");
+      }
     });
   }
+
+  /* ---------------- الأحداث ---------------- */
+
+  goalInput.addEventListener("input", updateSendButton);
+  goalInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); startRun(); }
+  });
+  sendBtn.addEventListener("click", () => {
+    if (goalInput.value.trim()) startRun();
+    else openExamples();
+  });
 
   /* ---------------- التوجيه ---------------- */
 
   function route() {
     const hash = location.hash || "#/new";
-    if (hash.startsWith("#/run/")) {
-      renderRun(hash.slice(6));
-      return;
-    }
+    if (hash.startsWith("#/run/")) { renderRun(hash.slice(6)); return; }
     if (hash.startsWith("#/runs")) { renderRuns(); return; }
-    if (hash.startsWith("#/me")) { renderMe(); return; }
-    renderNew();
+    renderHome();
   }
 
-  window.addEventListener("hashchange", () => { stickBottom = true; route(); });
+  window.addEventListener("hashchange", route);
 
-  // لو الصفحة اتقفلت وسط تشغيل، بنعلّم التشغيل القديم إنه اتقطع
-  (function markStaleRuns() {
-    S.runs().forEach((r) => {
-      if (r.status === "running") {
-        S.updateRun(r.id, {
-          status: "stopped",
-          answer: r.answer || "التشغيل ده اتقطع (اتقفل الصفحة في النص). جرّب تشغيل تاني.",
-          finishedAt: r.finishedAt || Date.now()
-        });
-      }
-    });
-  })();
+  // تشغيلات اتقطعت بسبب إغلاق الصفحة
+  S.runs().forEach((r) => {
+    if (r.status === "running") {
+      S.updateRun(r.id, {
+        status: "stopped",
+        answer: r.answer || "توقف هذا التشغيل قبل اكتماله. جرّب تشغيله مرة أخرى.",
+        finishedAt: r.finishedAt || Date.now()
+      });
+    }
+  });
 
+  applyTheme(S.settings().theme);
   route();
 })();

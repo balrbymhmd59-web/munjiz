@@ -1,151 +1,132 @@
 /* ============================================================
-   منجز — حلقة التنفيذ (الوكيل)
+   منجز — حلقة التنفيذ (نسخة سريعة)
    ------------------------------------------------------------
-   الوكيل بيشتغل كده:
-     1) ياخد الهدف → يطلب خطة قصيرة من الموديل.
-     2) لكل خطوة: يسأل الموديل «الخطوة الجاية إيه؟» → الموديل
-        بيختار أداة ومدخلات → بننفّذها → النتيجة ترجع للسياق.
-     3) لما الموديل ينده finish → بنعرض الجواب النهائي.
-   كل خطوة بتتبعت للواجهة لحظة ما تحصل (hooks)، والمستخدم يقدر
-   يوقف التشغيل في أي لحظة.
+   الفكرة: أقل عدد نداءات للموديل.
+     1) نداء واحد يجيب الخطة (خطوة لـ3) — أو جواب مباشر لو
+        الهدف مش محتاج أدوات.
+     2) الخطوات بتتنفّذ على طول من غير نداء موديل لكل خطوة.
+     3) نداء واحد بس للجواب النهائي، وبيتكتب بالستريمنج.
+   لو خطوة فشلت، ساعتها بس بنداء الموديل عشان يعدّل.
    ============================================================ */
 
 (function () {
   const S = () => window.MunjizStore;
 
-  function persist(run) {
-    S().updateRun(run.id, {}); // نفس المرجع محفوظ، والنداء بيحفظ الحالة
-  }
+  function persist(run) { S().updateRun(run.id, {}); }
 
-  /**
-   * يبدأ تشغيل جديد.
-   * @param {string} goal هدف المستخدم
-   * @param {object} hooks { onRun, onPlan, onStep, onStepDone, onAnswer, onEnd }
-   * @returns {{run:object, stop:function}}
-   */
   function start(goal, hooks) {
     const store = S();
     const run = store.newRun(String(goal || "").trim());
     const ac = new AbortController();
-    const ctrl = {
-      stopped: false,
-      signal: ac.signal,
-      abort() { ctrl.stopped = true; try { ac.abort(); } catch (e) {} }
-    };
+    const ctrl = { stopped: false, signal: ac.signal, abort() { ctrl.stopped = true; try { ac.abort(); } catch (e) {} } };
     const H = hooks || {};
     const emit = (name, a, b) => { try { if (H[name]) H[name](a, b); } catch (e) {} };
+    const t0 = Date.now();
 
     (async function loop() {
       emit("onRun", run);
-      const maxSteps = Math.max(1, Math.min(12, Number(store.settings().maxSteps) || 8));
-
       try {
         /* ---------- 1) الخطة ---------- */
         const plan = await window.MunjizLLM.plan(run.goal, ctrl);
         if (ctrl.stopped) throw new Error("stopped");
-        run.plan = plan.steps;
-        run.planThought = plan.thought || "";
         run.model = plan.model || "";
+
+        // جواب مباشر: مفيش أدوات أصلًا
+        if (plan.direct) {
+          run.plan = [];
+          run.answer = plan.direct;
+          run.totalMs = Date.now() - t0;
+          run.status = "done";
+          run.finishedAt = Date.now();
+          persist(run);
+          emit("onPlan", run);
+          emit("onAnswerStart", run);
+          emit("onAnswerDelta", run, run.answer);
+          emit("onEnd", run);
+          return;
+        }
+
+        // نحترم إعداد «أقصى عدد خطوات» من الإعدادات
+        const cap = Math.max(1, Math.min(8, Number(store.settings().maxSteps) || 4));
+        run.plan = plan.steps.slice(0, cap);
         persist(run);
         emit("onPlan", run);
 
         /* ---------- 2) تنفيذ الخطوات ---------- */
-        let consecutiveFails = 0;
-        const seen = new Map();
-
-        for (let i = 0; i < maxSteps; i++) {
-          if (ctrl.stopped) throw new Error("stopped");
-
-          const decision = await window.MunjizLLM.decide(
-            { goal: run.goal, plan: run.plan, steps: run.steps },
-            ctrl
-          );
-          if (ctrl.stopped) throw new Error("stopped");
-
-          // خلص؟ سلّم الجواب
-          if (decision.tool === "finish") {
-            run.answer = String(decision.args.answer || "").trim();
-            persist(run);
-            emit("onAnswer", run);
-            break;
-          }
-
-          // حماية من التكرار: نفس الأداة بنفس المدخلات 3 مرات → نخلّص
-          const key = decision.tool + "|" + JSON.stringify(decision.args || {});
-          const seenCount = (seen.get(key) || 0) + 1;
-          seen.set(key, seenCount);
-          if (seenCount > 2) {
-            run.answer = await window.MunjizLLM.forceFinish(
-              { goal: run.goal, plan: run.plan, steps: run.steps }, ctrl
-            );
-            persist(run);
-            emit("onAnswer", run);
-            break;
-          }
-
-          // نضيف الخطوة وهي شغالة
+        const runStep = async (stepDef) => {
           const step = {
             n: run.steps.length + 1,
-            thought: decision.thought,
-            tool: decision.tool,
-            args: decision.args || {},
+            title: stepDef.title,
+            thought: window.MunjizTools.describe(stepDef.tool, stepDef.args),
+            tool: stepDef.tool,
+            args: stepDef.args || {},
             status: "running",
             result: "",
             ok: false,
-            ms: 0,
-            at: Date.now(),
-            model: decision.model || ""
+            ms: 0
           };
           run.steps.push(step);
           persist(run);
           emit("onStep", run, step);
 
-          // تنفيذ الأداة
-          const t0 = Date.now();
-          const res = await window.MunjizTools.run(decision.tool, decision.args || {});
-          step.ms = Date.now() - t0;
+          const st = Date.now();
+          const res = await window.MunjizTools.run(stepDef.tool, stepDef.args || {});
+          step.ms = Date.now() - st;
           step.ok = !!res.ok;
           step.result = String(res.text || "");
           step.status = res.ok ? "done" : "failed";
-          consecutiveFails = res.ok ? 0 : consecutiveFails + 1;
           persist(run);
           emit("onStepDone", run, step);
+          return step;
+        };
 
+        let adaptations = 0;
+        for (const stepDef of run.plan) {
           if (ctrl.stopped) throw new Error("stopped");
+          const done = await runStep(stepDef);
 
-          // لو فشل 3 مرات ورا بعض، نوقف بلطف بجواب
-          if (consecutiveFails >= 3) {
-            run.answer = await window.MunjizLLM.forceFinish(
-              { goal: run.goal, plan: run.plan, steps: run.steps }, ctrl
+          // تعديل واحد بس لكل خطوة فاشلة، وبحد أقصى تعديلين في التشغيلة
+          if (!done.ok && adaptations < 2) {
+            adaptations++;
+            const fix = await window.MunjizLLM.adapt(
+              { goal: run.goal, plan: run.plan, steps: run.steps, failed: { tool: done.tool, args: done.args, error: done.result } },
+              ctrl
             );
-            persist(run);
-            emit("onAnswer", run);
-            break;
+            if (fix && fix.tool === "finish") {
+              run.answer = String(fix.args.answer || "").trim();
+              break;
+            }
+            if (fix) await runStep({ title: window.MunjizTools.TOOLS[fix.tool].label, tool: fix.tool, args: fix.args });
           }
         }
 
-        /* ---------- 3) لو خلصت الخطوات بدون جواب ---------- */
+        /* ---------- 3) الجواب النهائي ---------- */
         if (!run.answer && !ctrl.stopped) {
-          run.answer = await window.MunjizLLM.forceFinish(
-            { goal: run.goal, plan: run.plan, steps: run.steps }, ctrl
+          emit("onAnswerStart", run);
+          const res = await window.MunjizLLM.answer(
+            { goal: run.goal, plan: run.plan, steps: run.steps },
+            ctrl,
+            (chunk, full) => emit("onAnswerDelta", run, full),
+            () => emit("onAnswerReset", run)
           );
-          emit("onAnswer", run);
+          run.answer = res.text;
         }
 
         run.status = ctrl.stopped ? "stopped" : "done";
-        if (ctrl.stopped && !run.answer) run.answer = "وقفت التشغيل. اللي اتنفّذ لحد دلوقتي محفوظ فوق.";
+        if (ctrl.stopped && !run.answer) run.answer = "تم إيقاف التشغيل.";
+        run.totalMs = Date.now() - t0;
         run.finishedAt = Date.now();
         persist(run);
         emit("onEnd", run);
       } catch (e) {
         if (String(e && e.message) === "stopped" || ctrl.stopped) {
           run.status = "stopped";
-          if (!run.answer) run.answer = "وقفت التشغيل. اللي اتنفّذ لحد دلوقتي محفوظ فوق.";
+          if (!run.answer) run.answer = "تم إيقاف التشغيل.";
         } else {
           run.status = "error";
-          run.error = friendlyError(e);
-          if (!run.answer) run.answer = run.error;
+          run.answer = friendlyError(e);
         }
+        run.totalMs = Date.now() - t0;
         run.finishedAt = Date.now();
         persist(run);
         emit("onEnd", run);
@@ -157,10 +138,10 @@
 
   function friendlyError(e) {
     const msg = String((e && e.message) || e || "");
-    if (msg === "plan_failed" || msg === "all_models_failed" || msg === "decide_failed") {
-      return "الموديل المجاني مش رادّ دلوقتي (يمكن وصلنا لحد الاستخدام في الساعة). استنى دقيقة وجرّب تاني — الشغل اللي اتعمل محفوظ.";
+    if (/plan_failed|answer_failed|HTTP 429|all_models/i.test(msg)) {
+      return "النموذج المجاني لا يستجيب الآن، ربما بلغنا حد الاستخدام في الساعة. انتظر دقيقة ثم أعد المحاولة.";
     }
-    return "حصلت مشكلة في التشغيل: " + msg;
+    return "حدث خطأ أثناء التشغيل: " + msg.slice(0, 120);
   }
 
   window.MunjizAgent = { start: start };

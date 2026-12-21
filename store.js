@@ -11,7 +11,8 @@
 
   const defaults = () => ({
     settings: {
-      quality: "fast",     // fast = أسرع رد | high = جودة أعلى (أبطأ شوية)
+      quality: "fast",     // fast = أسرع | high = أدق (أبطأ قليلًا)
+      theme: "light",      // light | dark
       maxSteps: 8,         // أقصى عدد خطوات في التشغيلة
       apiBase: "",         // اختياري: مفتاحك الخاص (OpenAI-compatible)
       apiKey: "",
