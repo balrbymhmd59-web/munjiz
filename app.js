@@ -21,9 +21,9 @@
   const sheetTitle = document.getElementById("sheet-title");
   const sheetBody = document.getElementById("sheet-body");
 
-  let active = null;                       // { runId, stop }
+  const activeRuns = new Map();            // runId → { runId, chatId, stop }
   let streamEl = null;                     // عنصر نص الجواب في الستريمنج
-  let live = { active: false, text: "" };  // حالة الستريمنج الحالية
+  let live = { active: false, runId: "", text: "" }; // حالة الستريمنج
   let online = navigator.onLine;           // حالة الشبكة (بتتحدّث من أحداث المتصفح)
   let installPrompt = null;                // حدث تثبيت التطبيق (كروم/أندرويد)
   let installed = false;                   // اتثبّت خلاص؟
@@ -145,7 +145,12 @@
     note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M9 12.5h7M9 16h5"/></svg>',
     info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 8.2v.2"/></svg>',
     offline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M8.5 15.5a5 5 0 0 1 6.4-.6M5 12a10 10 0 0 1 4-2.3M15.5 9.6A10 10 0 0 1 19 12M12 19v.2"/></svg>',
-    install: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 4v10M8 10.5l4 4 4-4"/><path d="M5 18.5h14"/></svg>'
+    install: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 4v10M8 10.5l4 4 4-4"/><path d="M5 18.5h14"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16v9.5H9l-5 4z"/></svg>',
+    brain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9.5 4.5a3 3 0 0 0-3 3 2.8 2.8 0 0 0-1.5 5 2.8 2.8 0 0 0 2 4.5 2.7 2.7 0 0 0 2.5 2.5V4.5z"/><path d="M14.5 4.5a3 3 0 0 1 3 3 2.8 2.8 0 0 1 1.5 5 2.8 2.8 0 0 1-2 4.5 2.7 2.7 0 0 1-2.5 2.5V4.5z"/></svg>',
+    backup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 11l4 4 4-4"/><path d="M5 17v2.5h14V17"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
   };
 
   /* ---------------- الشيت ---------------- */
@@ -168,12 +173,15 @@
 
   function openMenu() {
     const dark = S.settings().theme === "dark";
+    const stats = S.stats();
     openSheet("القائمة",
-      '<button class="menu-item" id="m-runs"><span class="ico">' + ICON.runs + "</span>التشغيلات السابقة<small>" + S.runs().length + "</small></button>" +
+      '<button class="menu-item" id="m-chats"><span class="ico">' + ICON.chat + "</span>المحادثات<small>" + stats.chats + "</small></button>" +
+      '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة منجز<small>" + stats.memory + "</small></button>" +
       '<button class="menu-item" id="m-theme"><span class="ico">' + ICON.theme + "</span>المظهر" +
       "<small>" + (dark ? "غامق" : "فاتح") + "</small></button>" +
       '<button class="menu-item" id="m-settings"><span class="ico">' + ICON.gear + "</span>الإعدادات</button>" +
       '<button class="menu-item" id="m-notes"><span class="ico">' + ICON.note + "</span>ملاحظاتي<small>" + S.notes().length + "</small></button>" +
+      '<button class="menu-item" id="m-backup"><span class="ico">' + ICON.backup + "</span>نسخة احتياطية</button>" +
       (showInstallItem()
         ? '<button class="menu-item" id="m-install"><span class="ico">' + ICON.install + "</span>ثبّت التطبيق<small>›</small></button>"
         : "") +
@@ -182,10 +190,12 @@
     const inst = document.getElementById("m-install");
     if (inst) inst.addEventListener("click", doInstall);
 
-    document.getElementById("m-runs").addEventListener("click", () => { closeSheet(); location.hash = "#/runs"; });
+    document.getElementById("m-chats").addEventListener("click", () => { closeSheet(); location.hash = "#/chats"; });
+    document.getElementById("m-memory").addEventListener("click", openMemory);
     document.getElementById("m-theme").addEventListener("click", () => { toggleTheme(); closeSheet(); });
     document.getElementById("m-settings").addEventListener("click", openSettings);
     document.getElementById("m-notes").addEventListener("click", openNotes);
+    document.getElementById("m-backup").addEventListener("click", openBackup);
     document.getElementById("m-about").addEventListener("click", openAbout);
   }
 
@@ -281,11 +291,13 @@
   }
 
   function openAbout() {
+    const st = S.stats();
     openSheet("عن منجز",
       '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0">' +
       "منجز وكيل ذكي يعمل داخل المتصفح: يضع خطة، وينفّذها بأدوات حقيقية (حساب، بحث، قراءة صفحات، برمجة، ملاحظات)، ويعرض كل خطوة أثناء تنفيذها." +
-      "<br><br>لا حساب ولا خادم؛ التشغيلات محفوظة على جهازك. النموذج مجاني، لذا قد يستغرق الرد ثوانٍ وقد يبطؤ عند زيادة الاستخدام." +
-      "<br><br>الإصدار 2.1</p>");
+      "<br><br>المحادثات والذاكرة محفوظة على جهازك وحده: لا خادم ولا حساب، ولا شيء يُرسل إلى أحد غير النموذج الذي يكتب الجواب." +
+      "<br><br>لأن البيانات على جهازك، فمسح بيانات المتصفح يمسحها. خُذ نسخة احتياطية من القائمة متى شئت." +
+      "<br><br>" + st.chats + " محادثة · " + st.memory + " حقيقة في الذاكرة · الإصدار 3.0</p>");
   }
 
   /* ---------------- الرئيسية ---------------- */
@@ -313,8 +325,8 @@
       : '<section class="home offline">' +
         '<div class="offline-mark">' + ICON.offline + "</div>" +
         '<p class="ask">لا يوجد اتصال بالإنترنت</p>' +
-        '<p class="hi" style="margin-top:10px;font-size:15px;line-height:1.9">يمكنك فتح تشغيلاتك السابقة، أما بدء تشغيل جديد فيحتاج اتصالًا.</p>' +
-        '<a class="btn-ghost" href="#/runs" style="margin-top:18px;padding:12px 22px;border-radius:999px;background:var(--bg-soft);font-weight:700;font-size:14px">التشغيلات السابقة</a>' +
+        '<p class="hi" style="margin-top:10px;font-size:15px;line-height:1.9">يمكنك فتح تشغيلاتك السابقة، أما بدء محادثة جديدة فيحتاج اتصالًا.</p>' +
+        '<a class="btn-ghost" href="#/chats" style="margin-top:18px;padding:12px 22px;border-radius:999px;background:var(--bg-soft);font-weight:700;font-size:14px">المحادثات</a>' +
         "</section>";
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
@@ -352,30 +364,55 @@
 
   /* ---------------- بدء تشغيل ---------------- */
 
-  function startRun(text) {
-    const goal = String(text == null ? goalInput.value : text).trim();
-    if (goal.length < 3) { toast("اكتب هدفًا أولًا"); return; }
-    if (active) { toast("هناك تشغيل قائم بالفعل"); return; }
-    if (!online) { toast("بدء تشغيل جديد يحتاج اتصالًا بالإنترنت"); return; }
+  function sendMessage(chatId) {
+    const goal = String(goalInput.value || "").trim();
+    if (goal.length < 2) { toast("اكتب رسالة أولًا"); return; }
+    if (!online) { toast("إرسال رسالة جديدة يحتاج اتصالًا بالإنترنت"); return; }
+
+    let chat = chatId ? S.getChat(chatId) : null;
+    if (chat && S.chatRuns(chat.id).some((r) => r.status === "running")) {
+      toast("منجز يعمل على رسالة سابقة في هذه المحادثة");
+      return;
+    }
+    if (!chat) chat = S.newChat();
 
     goalInput.value = "";
     updateSendButton();
+    if (location.hash !== "#/c/" + chat.id) location.hash = "#/c/" + chat.id;
 
-    const started = window.MunjizAgent.start(goal, {
-      onRun: (run) => { location.hash = "#/run/" + run.id; },
-      onPlan: refreshRun,
-      onStep: refreshRun,
-      onStepDone: refreshRun,
-      onAnswerStart: () => { live = { active: true, text: "" }; refreshRun(); },
+    const hooks = {
+      onPlan: () => refreshChat(chat.id),
+      onStep: () => refreshChat(chat.id),
+      onStepDone: () => refreshChat(chat.id),
+      onAnswerStart: (run) => {
+        live = { active: true, runId: run.id, text: "" };
+        refreshChat(chat.id);
+      },
       onAnswerDelta: (run, full) => {
         live.text = full;
-        if (streamEl) streamEl.textContent = full;
-        else refreshRun();
+        if (streamEl && live.runId === run.id) streamEl.innerHTML = answerBody(full);
+        else refreshChat(chat.id);
       },
-      onAnswerReset: () => { live.text = ""; if (streamEl) streamEl.textContent = ""; },
-      onEnd: () => { active = null; live = { active: false, text: "" }; refreshRun(); }
-    });
-    active = { runId: started.run.id, stop: started.stop };
+      onAnswerReset: () => {
+        live.text = "";
+        if (streamEl) streamEl.innerHTML = "";
+      },
+      onEnd: (run) => {
+        activeRuns.delete(run.id);
+        live = { active: false, runId: "", text: "" };
+        refreshChat(chat.id);
+      }
+    };
+
+    const started = window.MunjizAgent.start(goal, { chatId: chat.id, hooks: hooks });
+    activeRuns.set(started.run.id, started);
+    renderChat(chat.id);
+  }
+
+  // للتوافق: أي كود قديم بينادي startRun
+  function startRun(text) {
+    if (text != null) goalInput.value = text;
+    sendMessage(null);
   }
 
   /* ---------------- شاشة التشغيل ---------------- */
@@ -401,98 +438,261 @@
     );
   }
 
-  function renderRun(runId) {
-    const run = S.getRun(runId);
-    composer.hidden = true;
-    if (!run) {
+  /* ---------------- تنسيق الجواب ---------------- */
+
+  function inlineFormat(escaped) {
+    return escaped.replace(/\*\*([^*]{1,80})\*\*/g, "<b>$1</b>");
+  }
+
+  function answerBody(text) {
+    const lines = String(text || "").split(/\r?\n/);
+    const out = [];
+    let bullets = [];
+    const flush = () => {
+      if (!bullets.length) return;
+      out.push('<ul class="ans-list">' + bullets.map((b) => "<li>" + inlineFormat(esc(b)) + "</li>").join("") + "</ul>");
+      bullets = [];
+    };
+    lines.forEach((raw) => {
+      const line = raw.trim();
+      if (!line) { flush(); return; }
+      const m = line.match(/^[-•*]\s+(.*)$/);
+      if (m) { bullets.push(m[1]); return; }
+      flush();
+      out.push('<p class="ans-p">' + inlineFormat(esc(line)) + "</p>");
+    });
+    flush();
+    return out.join("") || "";
+  }
+
+  function turnHTML(run) {
+    const openSet = {};
+    const steps = (run.steps || []).map((s) => stepHTML(s, openSet)).join("");
+    const running = run.status === "running";
+    const streaming = live.active && live.runId === run.id && !run.answer;
+    const answerText = run.answer || (streaming ? live.text : "");
+    const answerBlock = answerText || streaming
+      ? '<div class="answer"><div class="answer-text' + (streaming ? " streaming" : "") + '" id="answer-' + run.id + '">' +
+        answerBody(answerText) + "</div></div>"
+      : "";
+    const meta = !running && (run.totalMs || run.model)
+      ? '<p class="small-note">' + (run.totalMs ? "استغرق " + fmtSecs(run.totalMs) : "") +
+        (run.model ? (run.totalMs ? " · " : "") + esc(run.model) : "") + "</p>"
+      : "";
+    return '<div class="turn" data-run="' + run.id + '">' +
+      '<div class="run-goal">' + esc(run.goal) + "</div>" +
+      (steps ? '<div class="steps">' + steps + "</div>" : "") +
+      answerBlock + meta + "</div>";
+  }
+
+  function thinkingHTML(run) {
+    const label = !(run.plan && run.plan.length) && !run.steps.length
+      ? "يضع الخطة…"
+      : (run.steps.length && run.steps[run.steps.length - 1].status === "running" ? "ينفّذ…" : "يكتب الجواب…");
+    return '<div class="thinking"><span class="dots"><i></i><i></i><i></i></span><span>' + label +
+      '</span><button class="stop" data-stop="' + run.id + '">إيقاف</button></div>';
+  }
+
+  /* ---------------- شاشة المحادثة ---------------- */
+
+  function renderChat(chatId) {
+    const chat = S.getChat(chatId);
+    composer.hidden = false;
+    if (!chat) {
       topbar.innerHTML = '<div class="title"><b>منجز</b></div>';
-      view.innerHTML = '<p class="empty">هذا التشغيل غير موجود.</p>';
+      view.innerHTML = '<p class="empty">هذه المحادثة غير موجودة.</p>';
       return;
     }
 
+    const runs = S.chatRuns(chat.id);
+    const running = runs.find((r) => r.status === "running");
+
     topbar.innerHTML =
-      '<a class="round-btn" href="#/runs" aria-label="رجوع">' + ICON.back + "</a>" +
-      '<div class="title"><b>' + STATUS[run.status] + "</b><span>" + esc(fmtTime(run.createdAt)) + "</span></div>" +
+      '<a class="round-btn" href="#/chats" aria-label="المحادثات">' + ICON.back + "</a>" +
+      '<div class="title"><b>' + esc(chat.title) + "</b><span>" +
+      (running ? "يعمل الآن…" : esc(fmtTime(chat.updatedAt))) + "</span></div>" +
       '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
-    const openSet = {};
-    view.querySelectorAll(".step.open").forEach((el) => { openSet[el.dataset.step] = true; });
-
-    const running = run.status === "running";
-    const steps = (run.steps || []).map((s) => stepHTML(s, openSet)).join("");
-    const answerText = run.answer || (live.active ? live.text : "");
-    const answerBlock = answerText
-      ? '<div class="answer"><h3>الجواب</h3><div class="answer-text' +
-        (live.active && !run.answer ? " streaming" : "") + '" id="answer-text">' + esc(answerText) + "</div></div>"
-      : "";
-
-    const thinking = running
-      ? '<div class="thinking"><span class="dots"><i></i><i></i><i></i></span><span>' +
-        (!(run.plan && run.plan.length) && !run.steps.length ? "يضع الخطة…"
-          : (run.steps.length && run.steps[run.steps.length - 1].status === "running" ? "ينفّذ…" : "يكتب الجواب…")) +
-        '</span><button class="stop" id="stop-btn">إيقاف</button></div>'
-      : "";
-
-    const foot = running
-      ? ""
-      : '<div class="run-foot"><button id="again-btn">تشغيل مرة أخرى</button><button id="new-btn">هدف جديد</button></div>' +
-        '<p class="small-note">' + (run.totalMs ? "استغرق " + fmtSecs(run.totalMs) + " · " : "") + esc(run.model || "") + "</p>";
-
-    view.innerHTML =
-      '<div class="run-goal">' + esc(run.goal) + "</div>" +
-      '<div class="run-meta">' + (run.plan && run.plan.length ? run.plan.length + (run.plan.length === 1 ? " خطوة" : " خطوات") : (running ? "جارٍ وضع الخطة" : "من دون خطوات")) + "</div>" +
-      '<div class="steps" id="steps">' + steps + "</div>" +
-      thinking + answerBlock + foot;
+    view.innerHTML = runs.length
+      ? runs.map(turnHTML).join("") + (running ? thinkingHTML(running) : "")
+      : '<p class="empty">اكتب أول رسالة في هذه المحادثة.</p>';
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
-    streamEl = document.getElementById("answer-text");
+
+    const lastStream = running ? document.getElementById("answer-" + running.id) : null;
+    streamEl = lastStream || null;
 
     view.querySelectorAll(".step-line").forEach((btn) => {
       btn.addEventListener("click", () => btn.closest(".step").classList.toggle("open"));
     });
-
-    const stop = document.getElementById("stop-btn");
-    if (stop) {
-      stop.addEventListener("click", () => {
-        if (active && active.runId === run.id) { active.stop(); toast("جارٍ الإيقاف…"); }
+    view.querySelectorAll("[data-stop]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = activeRuns.get(btn.dataset.stop);
+        if (rec) { rec.stop(); toast("جارٍ الإيقاف…"); }
         else toast("هذا التشغيل غير قائم الآن");
       });
-    }
-    const again = document.getElementById("again-btn");
-    if (again) again.addEventListener("click", () => startRun(run.goal));
-    const nb = document.getElementById("new-btn");
-    if (nb) nb.addEventListener("click", () => { location.hash = "#/new"; });
+    });
 
+    goalInput.placeholder = "أكمل المحادثة…";
+    updateSendButton();
     if (running) window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
   }
 
-  function refreshRun() {
-    if (!location.hash.startsWith("#/run/")) return;
-    renderRun(location.hash.slice(6));
+  function refreshChat(chatId) {
+    if (location.hash !== "#/c/" + chatId) return;
+    renderChat(chatId);
   }
 
   /* ---------------- التشغيلات ---------------- */
 
-  function renderRuns() {
+  function renderChats() {
     composer.hidden = true;
     topbar.innerHTML =
       '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
-      '<div class="title"><b>التشغيلات السابقة</b></div>' +
-      '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
+      '<div class="title"><b>المحادثات</b></div>' +
+      '<a class="round-btn" href="#/new" aria-label="محادثة جديدة">' + ICON.plus + "</a>";
 
-    const runs = S.runs();
-    view.innerHTML = runs.length
-      ? '<div class="runs-title">' + runs.length + " تشغيلًا</div>" +
-        runs.map((r) =>
-          '<a class="run-row" href="#/run/' + r.id + '">' +
-          '<div class="txt"><div class="g">' + esc(r.goal) + "</div>" +
-          '<div class="m">' + STATUS[r.status] + " · " + esc(fmtTime(r.createdAt)) +
-          (r.totalMs ? " · " + fmtSecs(r.totalMs) : "") + "</div></div>" +
-          '<div class="chev">‹</div></a>'
-        ).join("")
-      : '<p class="empty">لا توجد تشغيلات بعد.<br>ابدأ بهدف جديد من الشاشة الرئيسية.</p>';
+    const chats = S.chats();
+    view.innerHTML = chats.length
+      ? '<div class="runs-title">' + chats.length + (chats.length === 1 ? " محادثة" : " محادثة") + "</div>" +
+        chats.map((c) => {
+          const last = S.lastRun(c.id);
+          const working = S.chatRuns(c.id).some((r) => r.status === "running");
+          const preview = last ? String(last.answer || last.goal || "").replace(/\s+/g, " ").slice(0, 70) : "لا رسائل بعد";
+          return '<div class="chat-row">' +
+            '<a class="chat-open" href="#/c/' + c.id + '">' +
+            '<div class="txt"><div class="g">' + esc(c.title) + "</div>" +
+            '<div class="m">' + (working ? '<span class="live-dot"></span>يعمل الآن · ' : "") +
+            esc(preview) + "</div></div>" +
+            '<div class="m" style="white-space:nowrap">' + esc(fmtTime(c.updatedAt)) + "</div>" +
+            "</a>" +
+            '<button class="chat-more" data-chat="' + c.id + '" aria-label="خيارات">⋯</button>' +
+            "</div>";
+        }).join("")
+      : '<p class="empty">لا توجد محادثات بعد.<br>ابدأ محادثة جديدة من الشاشة الرئيسية.</p>';
 
-    document.getElementById("menu-btn").addEventListener("click", openMenu);
+    view.querySelectorAll("[data-chat]").forEach((btn) => {
+      btn.addEventListener("click", () => openChatActions(btn.dataset.chat));
+    });
+  }
+
+  function openChatActions(chatId) {
+    const chat = S.getChat(chatId);
+    if (!chat) return;
+    openSheet(chat.title,
+      '<button class="menu-item" id="c-rename"><span class="ico">' + ICON.note + "</span>إعادة تسمية</button>" +
+      '<button class="menu-item" id="c-open"><span class="ico">' + ICON.chat + "</span>فتح المحادثة</button>" +
+      '<button class="menu-item" id="c-delete" style="color:var(--danger)"><span class="ico">' + ICON.trash + "</span>حذف المحادثة</button>");
+
+    document.getElementById("c-open").addEventListener("click", () => { closeSheet(); location.hash = "#/c/" + chatId; });
+    document.getElementById("c-rename").addEventListener("click", () => {
+      const name = prompt("اسم المحادثة:", chat.title);
+      if (name && name.trim()) { S.renameChat(chatId, name.trim()); closeSheet(); renderChats(); toast("تم التغيير"); }
+    });
+    document.getElementById("c-delete").addEventListener("click", () => {
+      if (!confirm("حذف «" + chat.title + "» وكل رسائلها؟")) return;
+      S.deleteChat(chatId);
+      closeSheet();
+      renderChats();
+      toast("تم الحذف");
+    });
+  }
+
+  /* ---------------- الذاكرة ---------------- */
+
+  function openMemory() {
+    const mem = S.memory();
+    openSheet("ذاكرة منجز",
+      '<p class="hint" style="margin:0 0 12px">' +
+      "حقائق ثابتة عنك يستخدمها منجز في كل محادثة. يحفظها هو تلقائيًا، ويمكنك الإضافة أو الحذف." +
+      "</p>" +
+      '<div class="field" style="margin-bottom:12px"><input id="mem-new" placeholder="أضف ما تريد أن يتذكره (مثال: أحبّ الفصحى)" style="width:100%"></div>' +
+      '<button class="btn-check" id="mem-add" style="margin-bottom:16px">أضف إلى الذاكرة</button>' +
+      (mem.length
+        ? mem.map((m) =>
+            '<div class="mem-item"><span>' + esc(m.text) + "</span>" +
+            '<button data-mem="' + m.id + '" aria-label="حذف">✕</button></div>').join("") +
+          '<button class="menu-item" id="mem-clear" style="color:var(--danger);margin-top:8px">امسح الذاكرة كلها</button>'
+        : '<p class="empty">الذاكرة فارغة الآن.<br>ستمتلئ وحدها مع استخدامك منجز.</p>'));
+
+    document.getElementById("mem-add").addEventListener("click", () => {
+      const inp = document.getElementById("mem-new");
+      const t = inp.value.trim();
+      if (t.length < 3) { toast("اكتب جملة أطول"); return; }
+      S.addMemory(t);
+      openMemory();
+      toast("أُضيفت إلى الذاكرة");
+    });
+    sheetBody.querySelectorAll("[data-mem]").forEach((b) => {
+      b.addEventListener("click", () => { S.removeMemory(b.dataset.mem); openMemory(); });
+    });
+    const clr = document.getElementById("mem-clear");
+    if (clr) clr.addEventListener("click", () => {
+      if (!confirm("مسح كل الذاكرة؟")) return;
+      S.clearMemory();
+      openMemory();
+      toast("تم المسح");
+    });
+  }
+
+  /* ---------------- نسخة احتياطية ---------------- */
+
+  function openBackup() {
+    const st = S.stats();
+    openSheet("نسخة احتياطية",
+      '<p class="hint" style="margin:0 0 14px">' +
+      "المحادثات والذاكرة على جهازك وحده. لو مسحت بيانات المتصفح أو أعدت تثبيت التطبيق تختفي، " +
+      "فخُذ نسخة بين الحين والآخر. النسخة ملف واحد فيه كل محادثاتك وذاكرتك وملاحظاتك — بلا مفتاح النموذج." +
+      "</p>" +
+      '<div class="mem-stat">' + st.chats + " محادثة · " + st.runs + " رسالة · " + st.memory + " حقيقة في الذاكرة</div>" +
+      '<button class="btn-wide" id="bk-export" style="margin-top:14px">تنزيل النسخة</button>' +
+      '<button class="btn-check" id="bk-import" style="margin-top:10px">استعادة بالدمج</button>' +
+      '<button class="btn-check" id="bk-replace" style="margin-top:8px">استعادة كاملة (تحل محل الحالي)</button>');
+
+    document.getElementById("bk-export").addEventListener("click", () => {
+      try {
+        const blob = new Blob([JSON.stringify(S.exportAll(), null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "munjiz-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast("جارٍ تنزيل النسخة");
+      } catch (e) {
+        toast("تعذّر إنشاء النسخة");
+      }
+    });
+
+    const pickFile = (mode) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "application/json,.json";
+      input.onchange = () => {
+        const f = input.files && input.files[0];
+        if (!f) return;
+        const fr = new FileReader();
+        fr.onload = () => {
+          try {
+            const res = S.importAll(JSON.parse(String(fr.result)), mode);
+            closeSheet();
+            route();
+            toast("تم الاستيراد: " + res.chats + " محادثة");
+          } catch (e) {
+            toast("الملف غير صالح");
+          }
+        };
+        fr.readAsText(f);
+      };
+      input.click();
+    };
+    document.getElementById("bk-import").addEventListener("click", () => pickFile("merge"));
+    document.getElementById("bk-replace").addEventListener("click", () => {
+      if (!confirm("سيتم استبدال المحادثات والذاكرة الحالية ببيانات الملف. متابعة؟")) return;
+      pickFile("replace");
+    });
   }
 
   /* ---------------- الصوت ---------------- */
@@ -530,19 +730,31 @@
 
   goalInput.addEventListener("input", updateSendButton);
   goalInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); startRun(); }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const m = (location.hash || "").match(/^#\/c\/(.+)$/);
+      sendMessage(m ? m[1] : null);
+    }
   });
   sendBtn.addEventListener("click", () => {
-    if (goalInput.value.trim()) startRun();
-    else openExamples();
+    if (goalInput.value.trim()) {
+      const m = (location.hash || "").match(/^#\/c\/(.+)$/);
+      sendMessage(m ? m[1] : null);
+    } else openExamples();
   });
 
   /* ---------------- التوجيه ---------------- */
 
   function route() {
     const hash = location.hash || "#/new";
-    if (hash.startsWith("#/run/")) { renderRun(hash.slice(6)); return; }
-    if (hash.startsWith("#/runs")) { renderRuns(); return; }
+    if (hash.startsWith("#/c/")) { renderChat(hash.slice(4)); return; }
+    if (hash.startsWith("#/run/")) {
+      const run = S.getRun(hash.slice(6));
+      if (run && run.chatId) { location.replace("#/c/" + run.chatId); return; }
+      location.replace("#/chats");
+      return;
+    }
+    if (hash.startsWith("#/chats") || hash.startsWith("#/runs")) { renderChats(); return; }
     renderHome();
   }
 
@@ -562,7 +774,12 @@
   window.addEventListener("online", () => { online = true; toast("عاد الاتصال"); route(); });
   window.addEventListener("offline", () => { online = false; toast("انقطع الاتصال"); route(); });
 
-  window.MunjizApp = { openMenu, openInstallHelp, openSettings, setOnline: (v) => { online = !!v; route(); } };
+  window.MunjizApp = {
+    openMenu, openInstallHelp, openSettings, openMemory, openBackup, openChats: renderChats,
+    setOnline: (v) => { online = !!v; route(); },
+    send: (text) => { goalInput.value = text; const m = (location.hash || "").match(/^#\/c\/(.+)$/); sendMessage(m ? m[1] : null); },
+    store: S
+  };
 
   setupInstall();
   applyTheme(S.settings().theme);

@@ -37,22 +37,28 @@
   /* ---------------- البرومبتات (قصيرة على قد ما تقدر) ---------------- */
 
   const PLAN_SYS = [
-    "أنت «منجز»، وكيل عربي. حوّل هدف المستخدم إلى خطة قصيرة: خطوة إلى ثلاث خطوات.",
+    "أنت «منجز»، وكيل عربي. حوّل هدف المستخدم إلى خطة: خطوة إلى خمس خطوات.",
     "الأدوات: calc{expression} js{code} search{query} fetch{url} notes{action,text} clock{}",
     "قواعد:",
     "1) كل خطوة أداة واحدة بمدخلات جاهزة كاملة.",
     "2) لا خطوات مثل «فكّر» أو «حلّل».",
     "3) لا تحسب ذهنيًا ولا تخمّن رقمًا: الحساب بـ calc والمعلومة الحقيقية بـ search.",
     "4) استخدم أداة دائمًا: لا تُجب من معرفتك ولا من حسابك الذهني.",
-    "5) اكتب كل النصوص بالعربية الفصحى، بلا لهجة عامية."
+    "5) لو كان الطلب كبيرًا فقسّمه إلى خطوات صغيرة مرتّبة، بحد أقصى خمس.",
+    "6) لو كانت خطوتان مستقلتين (لا تعتمد إحداهما على نتيجة الأخرى) أضف لكل واحدة \"parallel\": true.",
+    "7) اكتب كل النصوص بالعربية الفصحى، بلا لهجة عامية."
   ].join("\n");
 
   const ANSWER_SYS = [
     "أنت «منجز». اكتب الجواب النهائي بالعربية الفصحى فقط، بلا لهجة عامية.",
     "قواعد:",
-    "1) جملة إلى ثلاث جمل، بلا مقدمات ولا ماركداون ولا قوائم.",
-    "2) استخدم الأرقام الواردة في النتائج كما هي. لا رقم من عندك.",
-    "3) إن فشلت خطوة فاذكر ذلك في نصف جملة بدل ادّعاء النجاح."
+    "1) ابدأ بجملة واحدة تقول النتيجة مباشرة، بلا مقدمة ولا إعادة للسؤال.",
+    "2) لو كان الجواب أكثر من معلومة، اجعل كل معلومة في سطر مستقل يبدأ بـ «- ».",
+    "3) لو كان حسابًا، اذكر الناتج ثم التعبير الذي أنتجه في نفس السطر.",
+    "4) استخدم الأرقام الواردة في النتائج كما هي. لا رقم من عندك.",
+    "5) إن فشلت خطوة فاذكر ذلك في سطر واحد بدل ادّعاء النجاح.",
+    "6) بلا عناوين ولا جداول ولا ماركداون ثقيل؛ يمكنك تغليف كلمة أو رقم بـ **...** للتأكيد.",
+    "7) لا تزيد على ستة أسطر."
   ].join("\n");
 
   const ADAPT_SYS = [
@@ -356,10 +362,11 @@
       out.push({
         title: String(s.title || s.description || "").trim().slice(0, 90) || window.MunjizTools.TOOLS[parsed.tool].label,
         tool: parsed.tool,
-        args: normArgs(parsed.tool, s.args || s.arguments, parsed.extra)
+        args: normArgs(parsed.tool, s.args || s.arguments, parsed.extra),
+        parallel: !!s.parallel
       });
     });
-    return out.slice(0, 4);
+    return out.slice(0, 5);
   }
 
   /* ---------------- الخطة ---------------- */
@@ -393,12 +400,12 @@
   const JSON_SUFFIX = '\n\nأعد JSON فقط بلا أي كلام آخر، بالشكل: {"steps":[{"title":"...","tool":"calc","args":{"expression":"..."}}]}';
 
   // خطة عبر موديل نصي بيرجع JSON (الأسرع في القياس)
-  async function planByJSON(p, goal, ctrl, plain) {
+  async function planByJSON(p, goal, ctrl, plain, memory) {
     const body = {
       model: p.model,
       messages: [
         { role: "system", content: PLAN_SYS + JSON_SUFFIX },
-        { role: "user", content: "الهدف: " + goal }
+        { role: "user", content: goalWithMemory(goal, memory) }
       ],
       max_tokens: 500,
       temperature: 0.2,
@@ -411,7 +418,7 @@
     } catch (e) {
       // بعض المزوّدين بيرفضوا response_format — بنعيد المحاولة من غيره
       if (!plain && e && e.status === 400 && !/api key/i.test(String(e.detail || ""))) {
-        return planByJSON(p, goal, ctrl, true);
+        return planByJSON(p, goal, ctrl, true, memory);
       }
       throw e;
     }
@@ -423,10 +430,10 @@
   }
 
   // خطة عبر نداء أداة (أبطأ بس منظّم)
-  async function planByTool(p, goal, ctrl) {
+  async function planByTool(p, goal, ctrl, memory) {
     const data = await post(p.url, {
       model: p.model,
-      messages: [{ role: "system", content: PLAN_SYS }, { role: "user", content: "الهدف: " + goal }],
+      messages: [{ role: "system", content: PLAN_SYS }, { role: "user", content: goalWithMemory(goal, memory) }],
       tools: [PLAN_TOOL],
       tool_choice: { type: "function", function: { name: "set_plan" } },
       max_tokens: 500,
@@ -442,14 +449,21 @@
     return steps.length ? { steps: steps, model: p.model } : null;
   }
 
-  async function plan(goal, ctrl) {
+  function goalWithMemory(goal, memory) {
+    const list = (memory || []).filter(Boolean).slice(0, 12);
+    if (!list.length) return "الهدف: " + goal;
+    return "الهدف: " + goal + "\n\nما تعرفه عن المستخدم (استخدمه لو كان له علاقة):\n" +
+      list.map((m) => "- " + m).join("\n");
+  }
+
+  async function plan(goal, ctrl, memory) {
     // بنجرب المسارين مع بعض وناخد أول خطة سليمة — أسرع من الانتظار بالترتيب
     const racers = [];
     const custom = customProvider();
     if (custom) {
       // لو حطّ مفتاحه بنفسه، بنجرّبه هو الأول لوحده عشان يشوف نتيجته فعلًا
       try {
-        const res = await planByJSON(custom, goal, ctrl);
+        const res = await planByJSON(custom, goal, ctrl, false, memory);
         if (res) return res;
       } catch (e) {
         if (String(e && e.message) === "stopped") throw e;
@@ -463,7 +477,7 @@
     return await new Promise((resolve, reject) => {
       let pending = racers.length, settled = false, lastErr = null;
       racers.forEach((p) => {
-        const runOne = p.kind === "json" ? planByJSON(p, goal, ctrl) : planByTool(p, goal, ctrl);
+        const runOne = p.kind === "json" ? planByJSON(p, goal, ctrl, false, memory) : planByTool(p, goal, ctrl, memory);
         runOne.then((res) => {
           if (settled) return;
           if (res) { settled = true; resolve(res); return; }
@@ -554,7 +568,13 @@
         const msg = data && data.choices && data.choices[0] && data.choices[0].message;
         const obj = extractJSON((msg && msg.content) || "");
         if (obj && Object.prototype.hasOwnProperty.call(obj, "expression")) {
-          return String(obj.expression || "").trim();
+          const expr = String(obj.expression || "").trim();
+          if (!expr) return null;
+          // لازم كل رقم في التعبير يكون موجود فعلًا في النتائج أو في الهدف
+          const pool = results + " " + String(state.goal || "");
+          const nums = expr.match(/\d+(?:\.\d+)?/g) || [];
+          const invented = nums.filter((n) => pool.indexOf(n) < 0);
+          if (!invented.length && nums.some((n) => Number(n) > 1)) return expr;
         }
       } catch (e) {
         if (String(e && e.message) === "stopped") throw e;
@@ -582,7 +602,7 @@
 
     const messages = [
       { role: "system", content: ANSWER_SYS },
-      { role: "user", content: "الهدف: " + state.goal + "\n\nالنتايج:\n" + resultsText(state) }
+      { role: "user", content: goalWithMemory(state.goal, state.memory) + "\n\nالنتايج:\n" + resultsText(state) }
     ];
 
     let best = "";
@@ -623,8 +643,48 @@
     throw new Error("answer_failed");
   }
 
+  /** يستخرج حقائق ثابتة عن المستخدم بعد كل جواب — بيشتغل في الخلفية */
+  async function extractMemory(goal, answer, known) {
+    const chain = [];
+    const custom = customProvider();
+    if (custom) chain.push({ url: custom.url, key: custom.key, model: custom.model });
+    chain.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", noReason: true });
+    const sys = [
+      "استخرج حقائق ثابتة عن المستخدم من هذه المحادثة: تفضيلاته، مشاريعه، قراراته المتكررة، أو معلومات عنه.",
+      'أعد JSON فقط: {"facts":["..."]}',
+      "لا تضع أسئلة عامة ولا تفاصيل عابرة ولا أرقام حسابية. لا تكرّر ما هو معروف أصلًا.",
+      "كل حقيقة في سطر واحد قصير بالعربية الفصحى. لو لا يوجد جديد أعد {\"facts\":[]}."
+    ].join("\n");
+    const user = "المعروف سابقًا:\n" + ((known || []).join("\n") || "(لا شيء)") +
+      "\n\nالهدف:\n" + String(goal || "").slice(0, 600) +
+      "\n\nالجواب:\n" + String(answer || "").slice(0, 900);
+    for (const p of chain) {
+      try {
+        const data = await post(p.url, {
+          model: p.model,
+          messages: [{ role: "system", content: sys }, { role: "user", content: user }],
+          max_tokens: 240,
+          temperature: 0.1,
+          ...(p.noReason ? { reasoning: { enabled: false } } : {})
+        }, p.key);
+        const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+        const obj = extractJSON((msg && msg.content) || "");
+        if (obj && Array.isArray(obj.facts)) {
+          return obj.facts
+            .map((f) => String(f || "").trim())
+            .filter((f) => f.length > 2 && f.length < 200)
+            .slice(0, 2);
+        }
+      } catch (e) {
+        if (String(e && e.message) === "stopped") return [];
+      }
+    }
+    return [];
+  }
+
   window.MunjizLLM = {
     plan: plan,
+    extractMemory: extractMemory,
     adapt: adapt,
     fixCalc: fixCalc,
     answer: answer,

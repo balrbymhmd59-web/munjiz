@@ -1,11 +1,13 @@
 /* ============================================================
-   منجز — حلقة التنفيذ (نسخة سريعة)
+   منجز — حلقة التنفيذ (نسخة 3: مهام متعددة + ذاكرة)
    ------------------------------------------------------------
    الفكرة: أقل عدد نداءات للموديل.
-     1) نداء واحد يجيب الخطة (خطوة لـ3) — أو جواب مباشر لو
+     1) نداء واحد يجيب الخطة (خطوة لـ5) — أو جواب مباشر لو
         الهدف مش محتاج أدوات.
-     2) الخطوات بتتنفّذ على طول من غير نداء موديل لكل خطوة.
+     2) الخطوات المستقلة (اللي المخطِّط علّمها parallel) بتتنفّذ
+        مع بعض في نفس الوقت؛ وغيرها بالترتيب.
      3) نداء واحد بس للجواب النهائي، وبيتكتب بالستريمنج.
+     4) بعد الجواب: نداء صغير يحدّث الذاكرة (حقائق ثابتة عن المستخدم).
    لو خطوة فشلت، ساعتها بس بنداء الموديل عشان يعدّل.
    ============================================================ */
 
@@ -14,25 +16,32 @@
 
   function persist(run) { S().updateRun(run.id, {}); }
 
-  function start(goal, hooks) {
+  /**
+   * start(goal, opts)
+   *   opts.chatId  — المحادثة اللي الدور بيروح لها
+   *   opts.hooks   — onRun, onPlan, onStep, onStepDone, onAnswerStart,
+   *                  onAnswerDelta, onAnswerReset, onEnd
+   */
+  function start(goal, opts) {
+    const o = opts || {};
+    const H = o.hooks || {};
     const store = S();
-    const run = store.newRun(String(goal || "").trim());
+    const run = store.newRun(String(goal || "").trim(), o.chatId || null);
     const ac = new AbortController();
     const ctrl = { stopped: false, signal: ac.signal, abort() { ctrl.stopped = true; try { ac.abort(); } catch (e) {} } };
-    const H = hooks || {};
     const emit = (name, a, b) => { try { if (H[name]) H[name](a, b); } catch (e) {} };
     const t0 = Date.now();
 
     (async function loop() {
       emit("onRun", run);
       try {
-        /* ---------- 1) الخطة ---------- */
-        const plan = await window.MunjizLLM.plan(run.goal, ctrl);
+        /* ---------- 1) الخطة (بذاكرة المستخدم) ---------- */
+        const memory = store.memory().map((m) => m.text).slice(0, 20);
+        const plan = await window.MunjizLLM.plan(run.goal, ctrl, memory);
         if (ctrl.stopped) throw new Error("stopped");
         run.model = plan.model || "";
 
-        // نحترم إعداد «أقصى عدد خطوات» من الإعدادات
-        const cap = Math.max(1, Math.min(8, Number(store.settings().maxSteps) || 4));
+        const cap = Math.max(1, Math.min(8, Number(store.settings().maxSteps) || 6));
         run.plan = plan.steps.slice(0, cap);
         persist(run);
         emit("onPlan", run);
@@ -43,7 +52,6 @@
           if (stepDef.tool === "calc" && run.steps.some((x) => x.ok && (x.tool === "search" || x.tool === "fetch"))) {
             const expr = String((stepDef.args || {}).expression || "");
             const nums = (expr.match(/\d+(?:\.\d+)?/g) || []).filter((n) => Number(n) > 1);
-            // أي رقم في التعبير مش موجود في الهدف نفسه = رقم محتاج تأكيد من النتائج
             const missing = nums.filter((n) => !run.goal.includes(n));
             if (missing.length) {
               const fixed = await window.MunjizLLM.fixCalc(
@@ -52,7 +60,6 @@
               if (fixed) {
                 stepDef.args = Object.assign({}, stepDef.args, { expression: fixed });
               } else {
-                // مفيش رقم مؤكد في النتائج → مننفّذش حساب على رقم مخترع
                 stepDef.args = Object.assign({}, stepDef.args, { expression: "" });
                 stepDef._ungrounded = true;
               }
@@ -88,12 +95,30 @@
         };
 
         let adaptations = 0;
-        for (const stepDef of run.plan) {
+        const steps = run.plan;
+        let i = 0;
+        while (i < steps.length) {
           if (ctrl.stopped) throw new Error("stopped");
-          const done = await runStep(stepDef);
 
-          // تعديل واحد بس لكل خطوة فاشلة، وبحد أقصى تعديلين في التشغيلة
-          if (!done.ok && adaptations < 2) {
+          // نجمع مع بعض الخطوات المتتالية اللي المخطِّط قال إنها مستقلة
+          const group = [steps[i]];
+          if (steps[i].parallel) {
+            let j = i + 1;
+            while (j < steps.length && steps[j].parallel) { group.push(steps[j]); j++; }
+          }
+
+          let done;
+          if (group.length === 1) {
+            done = await runStep(group[0]);
+          } else {
+            // بالتوازي: كل الخطوات المستقلة في نفس اللحظة
+            const results = await Promise.all(group.map((s) => runStep(s)));
+            done = results.find((r) => !r.ok) || results[results.length - 1];
+          }
+          i += group.length;
+
+          // تعديل واحد بس لكل خطوة فاشلة، وبحد أقصى تعديلين في الدور
+          if (done && !done.ok && adaptations < 2) {
             adaptations++;
             const fix = await window.MunjizLLM.adapt(
               { goal: run.goal, plan: run.plan, steps: run.steps, failed: { tool: done.tool, args: done.args, error: done.result } },
@@ -111,7 +136,7 @@
         if (!run.answer && !ctrl.stopped) {
           emit("onAnswerStart", run);
           const res = await window.MunjizLLM.answer(
-            { goal: run.goal, plan: run.plan, steps: run.steps },
+            { goal: run.goal, plan: run.plan, steps: run.steps, memory: memory },
             ctrl,
             (chunk, full) => emit("onAnswerDelta", run, full),
             () => emit("onAnswerReset", run)
@@ -125,6 +150,18 @@
         run.finishedAt = Date.now();
         persist(run);
         emit("onEnd", run);
+
+        /* ---------- 4) الذاكرة (في الخلفية، مش بتأخّر الرد) ---------- */
+        if (run.status === "done" && run.answer && window.MunjizLLM.extractMemory) {
+          setTimeout(() => {
+            window.MunjizLLM.extractMemory(run.goal, run.answer, memory)
+              .then((facts) => {
+                (facts || []).forEach((f) => S().addMemory(f));
+                if (facts && facts.length && H.onMemory) H.onMemory(facts);
+              })
+              .catch(() => {});
+          }, 50);
+        }
       } catch (e) {
         if (String(e && e.message) === "stopped" || ctrl.stopped) {
           run.status = "stopped";

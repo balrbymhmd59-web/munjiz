@@ -1,40 +1,90 @@
 /* ============================================================
-   منجز — التخزين المحلي
+   منجز — التخزين المحلي (نسخة 2: محادثات + ذاكرة)
+   ------------------------------------------------------------
    كل حاجة بتتحفظ في متصفح المستخدم (localStorage):
-   الإعدادات، التشغيلات (الهدف + الخطة + الخطوات + الجواب)، والملاحظات.
-   مفيش سيرفر ومفيش حساب — الخصوصية هنا بالتصميم.
+     • الإعدادات
+     • المحادثات: كل محادثة فيها رسائل/أدوار (turns)، وكل دور
+       مربوط بتشغيل (run) فيه الهدف والخطوات والجواب.
+     • الذاكرة: حقائق ثابتة عن المستخدم بتُستخدم في كل محادثة.
+     • الملاحظات.
+   مفيش سيرفر ومفيش حساب — الخصوصية هنا بالتصميم، ولذلك
+   فيه تصدير/استيراد كامل للبيانات (نسخة احتياطية).
    ============================================================ */
 
 (function () {
-  const KEY = "munjiz.v1";
-  const MAX_RUNS = 30; // أقصى عدد تشغيلات محفوظة (الأقدم بيتمسح)
+  const KEY = "munjiz.v2";
+  const OLD_KEY = "munjiz.v1";
+  const MAX_RUNS = 120;      // أقصى عدد أدوار محفوظة
+  const MAX_CHATS = 60;      // أقصى عدد محادثات
+  const MAX_MEMORY = 60;     // أقصى عدد حقائق في الذاكرة
+  const MAX_NOTES = 100;
 
   const defaults = () => ({
+    version: 2,
     settings: {
       quality: "fast",     // fast = أسرع | high = أدق (أبطأ قليلًا)
       theme: "light",      // light | dark
-      maxSteps: 8,         // أقصى عدد خطوات في التشغيلة
-      apiBase: "",         // اختياري: مفتاحك الخاص (OpenAI-compatible)
+      maxSteps: 6,         // أقصى عدد خطوات في الدور
+      apiBase: "",
       apiKey: "",
       apiModel: ""
     },
+    chats: [],
     runs: [],
-    notes: []              // ملاحظات الأداة notes
+    memory: [],
+    notes: []
   });
+
+  function uid(prefix) {
+    return (prefix || "x") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function normalize(obj) {
+    const base = defaults();
+    if (!obj || typeof obj !== "object") return base;
+    return {
+      version: 2,
+      settings: Object.assign(base.settings, obj.settings || {}),
+      chats: Array.isArray(obj.chats) ? obj.chats : [],
+      runs: Array.isArray(obj.runs) ? obj.runs : [],
+      memory: Array.isArray(obj.memory) ? obj.memory : [],
+      notes: Array.isArray(obj.notes) ? obj.notes : []
+    };
+  }
+
+  // ترقية من النسخة القديمة: كل تشغيل قديم بيبقى محادثة لوحده
+  function migrate(old) {
+    const base = defaults();
+    base.settings = Object.assign(base.settings, (old && old.settings) || {});
+    base.notes = Array.isArray(old && old.notes) ? old.notes : [];
+    const runs = Array.isArray(old && old.runs) ? old.runs : [];
+    runs.forEach((r) => {
+      const chatId = uid("c");
+      base.chats.push({
+        id: chatId,
+        title: titleOf(r.goal),
+        createdAt: r.createdAt || Date.now(),
+        updatedAt: r.finishedAt || r.createdAt || Date.now(),
+        turns: [r.id]
+      });
+      base.runs.push(Object.assign({}, r, { chatId: chatId }));
+    });
+    return base;
+  }
 
   let state = load();
 
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return defaults();
-      const saved = JSON.parse(raw);
-      const base = defaults();
-      return {
-        settings: Object.assign(base.settings, saved.settings || {}),
-        runs: Array.isArray(saved.runs) ? saved.runs : [],
-        notes: Array.isArray(saved.notes) ? saved.notes : []
-      };
+      if (raw) return normalize(JSON.parse(raw));
+      const old = localStorage.getItem(OLD_KEY);
+      if (old) {
+        const migrated = migrate(JSON.parse(old));
+        try { localStorage.setItem(KEY, JSON.stringify(migrated)); } catch (e) {}
+        return migrated;
+      }
+      return defaults();
     } catch (e) {
       return defaults();
     }
@@ -44,12 +94,13 @@
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch (e) {
-      // التخزين ممكن يمتلئ أو يكون مقفول — التطبيق بيكمل عادي
+      // التخزين ممكن يمتلئ — التطبيق بيكمل عادي
     }
   }
 
-  function uid() {
-    return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function titleOf(text) {
+    const t = String(text || "").replace(/\s+/g, " ").trim();
+    return t.length > 44 ? t.slice(0, 44) + "…" : (t || "محادثة جديدة");
   }
 
   const Store = {
@@ -59,26 +110,95 @@
       save();
     },
 
+    /* ---------------- المحادثات ---------------- */
+
+    chats: () => state.chats,
+    getChat(id) {
+      return state.chats.find((c) => c.id === id) || null;
+    },
+    newChat(title) {
+      const chat = {
+        id: uid("c"),
+        title: String(title || "").trim() || "محادثة جديدة",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        turns: []
+      };
+      state.chats.unshift(chat);
+      if (state.chats.length > MAX_CHATS) {
+        const dropped = state.chats.splice(MAX_CHATS);
+        const dropIds = {};
+        dropped.forEach((c) => { dropIds[c.id] = true; });
+        state.runs = state.runs.filter((r) => !dropIds[r.chatId]);
+      }
+      save();
+      return chat;
+    },
+    updateChat(id, patch) {
+      const chat = Store.getChat(id);
+      if (!chat) return null;
+      Object.assign(chat, patch || {});
+      save();
+      return chat;
+    },
+    renameChat(id, title) {
+      const t = String(title || "").replace(/\s+/g, " ").trim();
+      if (!t) return null;
+      return Store.updateChat(id, { title: t.slice(0, 60) });
+    },
+    deleteChat(id) {
+      state.chats = state.chats.filter((c) => c.id !== id);
+      state.runs = state.runs.filter((r) => r.chatId !== id);
+      save();
+    },
+    clearChats() {
+      state.chats = [];
+      state.runs = [];
+      save();
+    },
+    /** أدوار محادثة معيّنة بترتيب الزمن */
+    chatRuns(chatId) {
+      return state.runs.filter((r) => r.chatId === chatId).sort((a, b) => a.createdAt - b.createdAt);
+    },
+    /** آخر دور في المحادثة */
+    lastRun(chatId) {
+      const list = Store.chatRuns(chatId);
+      return list.length ? list[list.length - 1] : null;
+    },
+
+    /* ---------------- الأدوار (التشغيلات) ---------------- */
+
     runs: () => state.runs,
     getRun(id) {
       return state.runs.find((r) => r.id === id) || null;
     },
-    newRun(goal) {
+    newRun(goal, chatId) {
       const run = {
-        id: uid(),
-        goal: goal,
+        id: uid("r"),
+        chatId: chatId || null,
+        goal: String(goal || ""),
         status: "running",
         plan: [],
-        planThought: "",
         steps: [],
         answer: "",
         error: "",
         model: "",
         createdAt: Date.now(),
-        finishedAt: 0
+        finishedAt: 0,
+        totalMs: 0
       };
-      state.runs.unshift(run);
-      if (state.runs.length > MAX_RUNS) state.runs.length = MAX_RUNS;
+      state.runs.push(run);
+      if (state.runs.length > MAX_RUNS) {
+        const excess = state.runs.length - MAX_RUNS;
+        const removed = state.runs.splice(0, excess).map((r) => r.id);
+        state.chats.forEach((c) => { c.turns = (c.turns || []).filter((t) => removed.indexOf(t) < 0); });
+      }
+      const chat = chatId ? Store.getChat(chatId) : null;
+      if (chat) {
+        chat.turns = (chat.turns || []).concat([run.id]);
+        chat.updatedAt = Date.now();
+        if (!chat.title || chat.title === "محادثة جديدة") chat.title = titleOf(goal);
+      }
       save();
       return run;
     },
@@ -86,29 +206,118 @@
       const run = Store.getRun(id);
       if (!run) return null;
       Object.assign(run, patch);
+      const chat = run.chatId ? Store.getChat(run.chatId) : null;
+      if (chat) chat.updatedAt = Date.now();
       save();
       return run;
     },
     deleteRun(id) {
+      const run = Store.getRun(id);
       state.runs = state.runs.filter((r) => r.id !== id);
+      if (run && run.chatId) {
+        const chat = Store.getChat(run.chatId);
+        if (chat) chat.turns = (chat.turns || []).filter((t) => t !== id);
+      }
       save();
     },
     clearRuns() {
       state.runs = [];
+      state.chats.forEach((c) => { c.turns = []; });
       save();
     },
+
+    /* ---------------- الذاكرة ---------------- */
+
+    memory: () => state.memory,
+    addMemory(text) {
+      const t = String(text || "").replace(/\s+/g, " ").trim();
+      if (t.length < 3) return null;
+      const norm = t.toLowerCase();
+      const dup = state.memory.some((m) => String(m.text).toLowerCase() === norm);
+      if (dup) return null;
+      const item = { id: uid("m"), text: t.slice(0, 220), at: Date.now() };
+      state.memory.unshift(item);
+      if (state.memory.length > MAX_MEMORY) state.memory.length = MAX_MEMORY;
+      save();
+      return item;
+    },
+    removeMemory(id) {
+      state.memory = state.memory.filter((m) => m.id !== id);
+      save();
+    },
+    clearMemory() {
+      state.memory = [];
+      save();
+    },
+
+    /* ---------------- الملاحظات ---------------- */
 
     notes: () => state.notes,
     addNote(text) {
       const t = String(text || "").trim();
       if (!t) return;
       state.notes.unshift({ text: t, at: Date.now() });
-      if (state.notes.length > 100) state.notes.length = 100;
+      if (state.notes.length > MAX_NOTES) state.notes.length = MAX_NOTES;
       save();
     },
     clearNotes() {
       state.notes = [];
       save();
+    },
+
+    /* ---------------- نسخة احتياطية ---------------- */
+
+    // مفتاح النموذج بيطلع بره النسخة عن قصد
+    exportAll() {
+      const settings = Object.assign({}, state.settings);
+      delete settings.apiKey;
+      return {
+        app: "munjiz",
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        settings: settings,
+        chats: state.chats,
+        runs: state.runs,
+        memory: state.memory,
+        notes: state.notes
+      };
+    },
+    importAll(obj, mode) {
+      const data = normalize(obj || {});
+      if (!Array.isArray(data.chats) || !data.runs) throw new Error("bad_file");
+      if (mode === "replace") {
+        const keepKey = state.settings.apiKey;
+        state = data;
+        state.settings.apiKey = keepKey || state.settings.apiKey || "";
+      } else {
+        // دمج: بنضيف المحادثات والذاكرة اللي مش موجودة
+        const haveChat = {};
+        state.chats.forEach((c) => { haveChat[c.id] = true; });
+        data.chats.forEach((c) => { if (!haveChat[c.id]) state.chats.push(c); });
+        const haveRun = {};
+        state.runs.forEach((r) => { haveRun[r.id] = true; });
+        data.runs.forEach((r) => { if (!haveRun[r.id]) state.runs.push(r); });
+        const haveMem = {};
+        state.memory.forEach((m) => { haveMem[String(m.text).toLowerCase()] = true; });
+        data.memory.forEach((m) => {
+          if (!haveMem[String(m.text).toLowerCase()]) state.memory.push(m);
+        });
+        state.chats.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      }
+      save();
+      return {
+        chats: state.chats.length,
+        runs: state.runs.length,
+        memory: state.memory.length
+      };
+    },
+    stats() {
+      return {
+        chats: state.chats.length,
+        runs: state.runs.length,
+        memory: state.memory.length,
+        notes: state.notes.length
+      };
     }
   };
 

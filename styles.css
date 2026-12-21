@@ -286,3 +286,28 @@ input, textarea, select { font-family: inherit; }
   border: 1px solid var(--line); font-size: 14px; font-weight: 700;
 }
 .btn-check:active { transform: scale(.99); }
+
+/* ---------- المحادثات ---------- */
+.turn { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+.turn:last-of-type { border-bottom: 0; }
+.answer-text { white-space: normal; }
+.answer-text .ans-p { margin: 0 0 10px; }
+.answer-text .ans-p:last-child { margin-bottom: 0; }
+.answer-text .ans-list { margin: 0 0 10px; padding-inline-start: 20px; }
+.answer-text .ans-list li { margin-bottom: 6px; }
+.answer-text b { font-weight: 800; }
+
+.chat-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+.chat-row:last-child { border-bottom: 0; }
+.chat-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 16px 0; color: inherit; }
+.chat-open .txt { flex: 1; min-width: 0; }
+.chat-open .g { font-size: 15px; font-weight: 700; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-open .m { color: var(--dim); font-size: 11.5px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-more { flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--muted); font-size: 17px; line-height: 1; display: grid; place-items: center; }
+.chat-more:active { background: var(--bg-soft); }
+.live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-end: 6px; animation: pulse 1.1s infinite ease-in-out; }
+
+.mem-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; line-height: 1.8; }
+.mem-item span { flex: 1; }
+.mem-item button { color: var(--dim); font-size: 13px; padding: 2px 6px; }
+.mem-stat { color: var(--muted); font-size: 13px; font-weight: 700; background: var(--bg-soft); border-radius: 14px; padding: 12px 14px; text-align: center; }
