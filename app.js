@@ -63,7 +63,7 @@
     const t = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = t;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", t === "dark" ? "#0a0912" : "#ffffff");
+    if (meta) meta.setAttribute("content", "#000000");
   }
 
   function toggleTheme() {
