@@ -6,7 +6,7 @@
    نداءات الموديل والبحث بتروح للشبكة عادي — مفيش تخزين ليها.
    ============================================================ */
 
-const VERSION = "munjiz-v2";
+const VERSION = "munjiz-v3";
 const SHELL = [
   "./",
   "index.html",
@@ -48,33 +48,34 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // الموديل والبحث: شبكة فقط
 
-  // التنقل بين الشاشات: الشبكة الأول، ولو مفيش نت نرجّع الصفحة المخزّنة
+  const refresh = (res) => {
+    if (res && res.status === 200) {
+      const copy = res.clone();
+      caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+    }
+    return res;
+  };
+
+  // الصفحة: الشبكة الأول، ولو مفيش نت نرجّع المخزّن
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
-          return res;
-        })
-        .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match("index.html")))
+      fetch(req).then(refresh).catch(() =>
+        caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match("index.html"))
+      )
     );
     return;
   }
 
-  // الملفات: من الكاش الأول، وبعدها الشبكة
+  // السكربتات والتنسيقات: الشبكة الأول برضه — التطبيق صغير وأي تحديث يظهر فورًا
+  if (req.destination === "script" || req.destination === "style" || req.destination === "document") {
+    event.respondWith(
+      fetch(req).then(refresh).catch(() => caches.match(req, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // الصور والأيقونات: من الكاش الأول
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      if (hit) return hit;
-      return fetch(req)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => hit);
-    })
+    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then(refresh).catch(() => hit))
   );
 });
