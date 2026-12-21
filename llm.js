@@ -322,30 +322,30 @@
   }
 
   async function plan(goal, ctrl) {
-    const attempts = [];
+    // بنجرب المسارين مع بعض وناخد أول خطة سليمة — أسرع من الانتظار بالترتيب
+    const racers = [];
     const custom = customProvider();
-    if (custom) attempts.push({ url: custom.url, key: custom.key, model: custom.model, kind: "json" });
-    attempts.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", kind: "json", noReason: true });
-    TOOL_MODELS.forEach((m) => attempts.push({ url: KILO, model: m, kind: "tool" }));
+    if (custom) racers.push({ url: custom.url, key: custom.key, model: custom.model, kind: "json" });
+    racers.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", kind: "json", noReason: true });
+    racers.push({ url: KILO, model: TOOL_MODELS[0], kind: "tool" });
+    racers.push({ url: KILO, model: TOOL_MODELS[1], kind: "tool" });
 
-    let lastErr = null;
-    for (const p of attempts) {
-      if (ctrl && ctrl.stopped) throw new Error("stopped");
-      try {
-        // بنداء JSON بنمرّر تعطيل التفكير لو الموديل بيدعمه
-        let res;
-        if (p.kind === "json") {
-          res = await planByJSON(p, goal, ctrl);
-        } else {
-          res = await planByTool(p, goal, ctrl);
-        }
-        if (res) return res;
-      } catch (e) {
-        if (String(e && e.message) === "stopped") throw e;
-        lastErr = e;
-      }
-    }
-    throw lastErr || new Error("plan_failed");
+    return await new Promise((resolve, reject) => {
+      let pending = racers.length, settled = false, lastErr = null;
+      racers.forEach((p) => {
+        const runOne = p.kind === "json" ? planByJSON(p, goal, ctrl) : planByTool(p, goal, ctrl);
+        runOne.then((res) => {
+          if (settled) return;
+          if (res) { settled = true; resolve(res); return; }
+          if (--pending === 0) { settled = true; reject(lastErr || new Error("plan_failed")); }
+        }).catch((e) => {
+          lastErr = e;
+          if (settled) return;
+          if (String(e && e.message) === "stopped") { settled = true; reject(e); return; }
+          if (--pending === 0) { settled = true; reject(lastErr || new Error("plan_failed")); }
+        });
+      });
+    });
   }
 
   /* ---------------- تعديل بعد فشل خطوة ---------------- */

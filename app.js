@@ -46,7 +46,11 @@
     } catch (e) { return ""; }
   }
 
-  const fmtSecs = (ms) => (!ms && ms !== 0 ? "" : ms < 1000 ? ms + " م.ث" : (ms / 1000).toFixed(1) + " ث");
+  const fmtSecs = (ms) => {
+    if (!ms && ms !== 0) return "";
+    if (ms < 100) return "فوري";
+    return ms < 1000 ? ms + " م.ث" : (ms / 1000).toFixed(1) + " ث";
+  };
 
   const STATUS = { running: "جارٍ", done: "مكتمل", stopped: "متوقف", error: "تعذّر" };
 
@@ -294,7 +298,8 @@
 
     const thinking = running
       ? '<div class="thinking"><span class="dots"><i></i><i></i><i></i></span><span>' +
-        (!run.plan ? "يضع الخطة…" : (run.steps.length && run.steps[run.steps.length - 1].status === "running" ? "ينفّذ…" : "يكتب الجواب…")) +
+        (!(run.plan && run.plan.length) && !run.steps.length ? "يضع الخطة…"
+          : (run.steps.length && run.steps[run.steps.length - 1].status === "running" ? "ينفّذ…" : "يكتب الجواب…")) +
         '</span><button class="stop" id="stop-btn">إيقاف</button></div>'
       : "";
 
@@ -305,7 +310,7 @@
 
     view.innerHTML =
       '<div class="run-goal">' + esc(run.goal) + "</div>" +
-      '<div class="run-meta">' + (run.plan && run.plan.length ? run.plan.length + " خطوات" : "من دون خطوات") + "</div>" +
+      '<div class="run-meta">' + (run.plan && run.plan.length ? run.plan.length + (run.plan.length === 1 ? " خطوة" : " خطوات") : (running ? "جارٍ وضع الخطة" : "من دون خطوات")) + "</div>" +
       '<div class="steps" id="steps">' + steps + "</div>" +
       thinking + answerBlock + foot;
 
