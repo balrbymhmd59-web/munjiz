@@ -600,6 +600,7 @@
   async function ocrImage(dataUrl, onProgress) {
     if (!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
     const out = await window.Tesseract.recognize(dataUrl, "ara+eng", {
+      tessedit_pageseg_mode: "6",
       logger: (m) => { if (onProgress && m.status === "recognizing text") onProgress(Math.round(m.progress * 100)); }
     });
     return String((out && out.data && out.data.text) || "").trim();
@@ -691,7 +692,9 @@
   /* ---------------- تنسيق الجواب ---------------- */
 
   function inlineFormat(escaped) {
-    return escaped.replace(/\*\*([^*]{1,80})\*\*/g, "<b>$1</b>");
+    return escaped
+      .replace(/\*\*([^*]{1,80})\*\*/g, "<b>$1</b>")
+      .replace(/`([^`]{1,120})`/g, '<code class="inline-code">$1</code>');
   }
 
   function proseHTML(chunk) {
@@ -744,9 +747,11 @@
       ? '<div class="answer"><div class="answer-text' + (streaming ? " streaming" : "") + '" id="answer-' + run.id + '">' +
         answerBody(answerText) + "</div></div>"
       : "";
-    const meta = !running && (run.totalMs || run.model)
+    const ocrUsed = (run.attachments || []).some((a) => a.kind === "image" && a.text);
+    const meta = !running && (run.totalMs || run.model || ocrUsed)
       ? '<p class="small-note">' + (run.totalMs ? "استغرق " + fmtSecs(run.totalMs) : "") +
-        (run.model ? (run.totalMs ? " · " : "") + esc(run.model) : "") + "</p>"
+        (run.model ? (run.totalMs ? " · " : "") + esc(run.model) : "") +
+        (ocrUsed ? '<br>قُرئت الصورة بتحليل نصي على جهازك — قد يخطئ في الأرقام. مفتاحك الخاص يقرأ الصورة نفسها بدقة أعلى.' : "") + "</p>"
       : "";
     return '<div class="turn" data-run="' + run.id + '">' +
       attachmentsHTML(run) +
