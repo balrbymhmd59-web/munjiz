@@ -24,6 +24,7 @@
   let active = null;                       // { runId, stop }
   let streamEl = null;                     // عنصر نص الجواب في الستريمنج
   let live = { active: false, text: "" };  // حالة الستريمنج الحالية
+  let online = navigator.onLine;           // حالة الشبكة (بتتحدّث من أحداث المتصفح)
   let installPrompt = null;                // حدث تثبيت التطبيق (كروم/أندرويد)
   let installed = false;                   // اتثبّت خلاص؟
 
@@ -259,7 +260,7 @@
       '<div class="title"></div>' +
       '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
-    view.innerHTML = navigator.onLine
+    view.innerHTML = online
       ? '<section class="home">' +
         '<p class="hi">' + esc(weekdayGreeting()) + "</p>" +
         '<p class="ask">كيف أستطيع مساعدتك اليوم؟</p>' +
@@ -310,7 +311,7 @@
     const goal = String(text == null ? goalInput.value : text).trim();
     if (goal.length < 3) { toast("اكتب هدفًا أولًا"); return; }
     if (active) { toast("هناك تشغيل قائم بالفعل"); return; }
-    if (!navigator.onLine) { toast("بدء تشغيل جديد يحتاج اتصالًا بالإنترنت"); return; }
+    if (!online) { toast("بدء تشغيل جديد يحتاج اتصالًا بالإنترنت"); return; }
 
     goalInput.value = "";
     updateSendButton();
@@ -513,8 +514,10 @@
     }
   });
 
-  window.addEventListener("online", () => { toast("عاد الاتصال"); route(); });
-  window.addEventListener("offline", () => { toast("انقطع الاتصال"); route(); });
+  window.addEventListener("online", () => { online = true; toast("عاد الاتصال"); route(); });
+  window.addEventListener("offline", () => { online = false; toast("انقطع الاتصال"); route(); });
+
+  window.MunjizApp = { openMenu, openInstallHelp, openSettings, setOnline: (v) => { online = !!v; route(); } };
 
   setupInstall();
   applyTheme(S.settings().theme);
