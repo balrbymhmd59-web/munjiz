@@ -31,21 +31,6 @@
         if (ctrl.stopped) throw new Error("stopped");
         run.model = plan.model || "";
 
-        // جواب مباشر: مفيش أدوات أصلًا
-        if (plan.direct) {
-          run.plan = [];
-          run.answer = plan.direct;
-          run.totalMs = Date.now() - t0;
-          run.status = "done";
-          run.finishedAt = Date.now();
-          persist(run);
-          emit("onPlan", run);
-          emit("onAnswerStart", run);
-          emit("onAnswerDelta", run, run.answer);
-          emit("onEnd", run);
-          return;
-        }
-
         // نحترم إعداد «أقصى عدد خطوات» من الإعدادات
         const cap = Math.max(1, Math.min(8, Number(store.settings().maxSteps) || 4));
         run.plan = plan.steps.slice(0, cap);
@@ -54,6 +39,26 @@
 
         /* ---------- 2) تنفيذ الخطوات ---------- */
         const runStep = async (stepDef) => {
+          // حماية الأرقام: لو خطوة حساب بعد بحث، لازم أرقامها تكون من النتائج
+          if (stepDef.tool === "calc" && run.steps.some((x) => x.ok && (x.tool === "search" || x.tool === "fetch"))) {
+            const expr = String((stepDef.args || {}).expression || "");
+            const nums = (expr.match(/\d+(?:\.\d+)?/g) || []).filter((n) => Number(n) > 1);
+            // أي رقم في التعبير مش موجود في الهدف نفسه = رقم محتاج تأكيد من النتائج
+            const missing = nums.filter((n) => !run.goal.includes(n));
+            if (missing.length) {
+              const fixed = await window.MunjizLLM.fixCalc(
+                { goal: run.goal, plan: run.plan, steps: run.steps }, stepDef, ctrl
+              );
+              if (fixed) {
+                stepDef.args = Object.assign({}, stepDef.args, { expression: fixed });
+              } else {
+                // مفيش رقم مؤكد في النتائج → مننفّذش حساب على رقم مخترع
+                stepDef.args = Object.assign({}, stepDef.args, { expression: "" });
+                stepDef._ungrounded = true;
+              }
+            }
+          }
+
           const step = {
             n: run.steps.length + 1,
             title: stepDef.title,
@@ -70,7 +75,9 @@
           emit("onStep", run, step);
 
           const st = Date.now();
-          const res = await window.MunjizTools.run(stepDef.tool, stepDef.args || {});
+          const res = stepDef._ungrounded
+            ? { ok: false, text: "لم أجد في نتائج البحث رقمًا مؤكدًا للحساب، فلم أنفّذ الحساب على رقم مخترع." }
+            : await window.MunjizTools.run(stepDef.tool, stepDef.args || {});
           step.ms = Date.now() - st;
           step.ok = !!res.ok;
           step.result = String(res.text || "");

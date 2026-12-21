@@ -33,7 +33,7 @@
     "1) كل خطوة أداة واحدة بمدخلات جاهزة كاملة.",
     "2) لا خطوات مثل «فكّر» أو «حلّل».",
     "3) لا تحسب ذهنيًا ولا تخمّن رقمًا: الحساب بـ calc والمعلومة الحقيقية بـ search.",
-    "4) إن كان الهدف كلامًا أو معلومة ثابتة معروفة، فلا تستخدم أدوات: اكتب الجواب في direct وأعد steps فارغة.",
+    "4) استخدم أداة دائمًا: لا تُجب من معرفتك ولا من حسابك الذهني.",
     "5) اكتب كل النصوص بالعربية الفصحى، بلا لهجة عامية."
   ].join("\n");
 
@@ -274,43 +274,72 @@
               required: ["title", "tool", "args"]
             }
           },
-          direct: { type: "string", description: "جواب مباشر بالعربي لو الهدف مش محتاج أدوات خالص" }
         },
         required: ["steps"]
       }
     }
   };
 
+  const JSON_SUFFIX = '\n\nأعد JSON فقط بلا أي كلام آخر، بالشكل: {"steps":[{"title":"...","tool":"calc","args":{"expression":"..."}}]}';
+
+  // خطة عبر موديل نصي بيرجع JSON (الأسرع في القياس)
+  async function planByJSON(p, goal, ctrl) {
+    const data = await post(p.url, {
+      model: p.model,
+      messages: [
+        { role: "system", content: PLAN_SYS + JSON_SUFFIX },
+        { role: "user", content: "الهدف: " + goal }
+      ],
+      max_tokens: 500,
+      temperature: 0.2,
+      ...(p.noReason ? { reasoning: { enabled: false } } : {})
+    }, p.key, ctrl && ctrl.signal);
+    const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+    const obj = extractJSON((msg && msg.content) || "");
+    if (!obj) return null;
+    const steps = cleanSteps(obj.steps || obj.plan);
+    return steps.length ? { steps: steps, model: p.model } : null;
+  }
+
+  // خطة عبر نداء أداة (أبطأ بس منظّم)
+  async function planByTool(p, goal, ctrl) {
+    const data = await post(p.url, {
+      model: p.model,
+      messages: [{ role: "system", content: PLAN_SYS }, { role: "user", content: "الهدف: " + goal }],
+      tools: [PLAN_TOOL],
+      tool_choice: { type: "function", function: { name: "set_plan" } },
+      max_tokens: 500,
+      temperature: 0.2
+    }, p.key, ctrl && ctrl.signal);
+    const call = data && data.choices && data.choices[0] && data.choices[0].message &&
+      data.choices[0].message.tool_calls && data.choices[0].message.tool_calls[0];
+    if (!call || !call.function) return null;
+    const raw = call.function.arguments || "{}";
+    let args = {};
+    try { args = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { args = extractJSON(raw) || {}; }
+    const steps = cleanSteps(args.steps || args.plan);
+    return steps.length ? { steps: steps, model: p.model } : null;
+  }
+
   async function plan(goal, ctrl) {
-    const chain = [];
+    const attempts = [];
     const custom = customProvider();
-    if (custom) chain.push(custom);
-    TOOL_MODELS.forEach((m) => chain.push({ url: KILO, model: m }));
+    if (custom) attempts.push({ url: custom.url, key: custom.key, model: custom.model, kind: "json" });
+    attempts.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", kind: "json", noReason: true });
+    TOOL_MODELS.forEach((m) => attempts.push({ url: KILO, model: m, kind: "tool" }));
 
     let lastErr = null;
-    for (const p of chain) {
+    for (const p of attempts) {
       if (ctrl && ctrl.stopped) throw new Error("stopped");
       try {
-        const data = await post(p.url, {
-          model: p.model,
-          messages: [{ role: "system", content: PLAN_SYS }, { role: "user", content: "الهدف: " + goal }],
-          tools: [PLAN_TOOL],
-          tool_choice: { type: "function", function: { name: "set_plan" } },
-          max_tokens: 600,
-          temperature: 0.2
-        }, p.key, ctrl && ctrl.signal);
-        const call = data && data.choices && data.choices[0] && data.choices[0].message &&
-          data.choices[0].message.tool_calls && data.choices[0].message.tool_calls[0];
-        let args = {};
-        if (call && call.function) {
-          const raw = call.function.arguments || "{}";
-          try { args = typeof raw === "string" ? JSON.parse(raw) : raw; }
-          catch (e) { args = extractJSON(raw) || {}; }
+        // بنداء JSON بنمرّر تعطيل التفكير لو الموديل بيدعمه
+        let res;
+        if (p.kind === "json") {
+          res = await planByJSON(p, goal, ctrl);
+        } else {
+          res = await planByTool(p, goal, ctrl);
         }
-        const steps = cleanSteps(args.steps);
-        const direct = String(args.direct || "").trim();
-        if (!steps.length && direct.length > 3) return { steps: [], direct: direct, model: p.model };
-        if (steps.length) return { steps: steps, direct: "", model: p.model };
+        if (res) return res;
       } catch (e) {
         if (String(e && e.message) === "stopped") throw e;
         lastErr = e;
@@ -354,6 +383,49 @@
         const parsed = parseTool(name);
         if (!parsed.tool) continue;
         return { tool: parsed.tool, args: normArgs(parsed.tool, args, parsed.extra) };
+      } catch (e) {
+        if (String(e && e.message) === "stopped") throw e;
+      }
+    }
+    return null;
+  }
+
+  /* ---------------- تصحيح أرقام خطوة الحساب ---------------- */
+
+  // بعد البحث، لو خطوة calc فيها أرقام مش موجودة في النتائج ولا في الهدف،
+  // بنطلب من الموديل يكتب التعبير من الأرقام الحقيقية بس.
+  async function fixCalc(state, step, ctrl) {
+    const results = state.steps
+      .filter((x) => x.ok && (x.tool === "search" || x.tool === "fetch"))
+      .map((x) => String(x.result || "").slice(0, 1200))
+      .join("\n---\n");
+    const sys = [
+      "أنت «منجز». اكتب تعبيرًا حسابيًا واحدًا يعتمد على الأرقام الواردة في النتائج فقط.",
+      'أعد JSON فقط: {"expression":"..."}',
+      "لا تخمّن أي رقم غير موجود في النتائج. إن لم تجد الرقم المطلوب فأعد {\"expression\":\"\"}."
+    ].join("\n");
+    const user = "الهدف: " + state.goal + "\n\nالنتائج:\n" + results +
+      "\n\nإن لم يوجد في النتائج رقم يصلح للحساب فأعد تعبيرًا فارغًا.";
+    const chain = [];
+    const custom = customProvider();
+    if (custom) chain.push({ url: custom.url, key: custom.key, model: custom.model });
+    chain.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", noReason: true });
+
+    for (const p of chain) {
+      if (ctrl && ctrl.stopped) throw new Error("stopped");
+      try {
+        const data = await post(p.url, {
+          model: p.model,
+          messages: [{ role: "system", content: sys }, { role: "user", content: user }],
+          max_tokens: 200,
+          temperature: 0.1,
+          ...(p.noReason ? { reasoning: { enabled: false } } : {})
+        }, p.key, ctrl && ctrl.signal);
+        const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+        const obj = extractJSON((msg && msg.content) || "");
+        if (obj && Object.prototype.hasOwnProperty.call(obj, "expression")) {
+          return String(obj.expression || "").trim();
+        }
       } catch (e) {
         if (String(e && e.message) === "stopped") throw e;
       }
@@ -422,6 +494,7 @@
   window.MunjizLLM = {
     plan: plan,
     adapt: adapt,
+    fixCalc: fixCalc,
     answer: answer,
     checkArabic: checkArabic,
     models: { tool: TOOL_MODELS, text: TEXT_MODELS }
