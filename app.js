@@ -897,7 +897,8 @@
 
   const codeDraft = { lang: "auto", code: "", question: "اشرح هذا الكود" };
 
-  function renderCode() {
+  function renderCode(initialTab) {
+    const tab = initialTab || "new";
     composer.hidden = true;
     const st = S.stats();
     topbar.innerHTML =
@@ -907,9 +908,9 @@
 
     view.innerHTML =
       '<div class="code-tabs">' +
-      '<button data-ctab="new" class="on">كود جديد</button>' +
-      '<button data-ctab="snippets">مقتطفاتي (' + st.snippets + ")</button>" +
-      '<button data-ctab="projects">مشاريعي (' + st.projects + ")</button>" +
+      '<button data-ctab="new" class="' + (tab === "new" ? "on" : "") + '">كود جديد</button>' +
+      '<button data-ctab="snippets" class="' + (tab === "snippets" ? "on" : "") + '">مقتطفاتي (' + st.snippets + ")</button>" +
+      '<button data-ctab="projects" class="' + (tab === "projects" ? "on" : "") + '">مشاريعي (' + st.projects + ")</button>" +
       "</div><div id=\"code-panel\"></div>";
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
@@ -919,7 +920,7 @@
         renderCodePanel(b.dataset.ctab);
       });
     });
-    renderCodePanel("new");
+    renderCodePanel(tab);
   }
 
   function renderCodePanel(tab) {
@@ -992,7 +993,7 @@
       panel.querySelectorAll("[data-snip-del]").forEach((b) => {
         b.addEventListener("click", () => {
           S.deleteSnippet(b.dataset.snipDel);
-          renderCode();
+          renderCode("snippets");
           toast("حُذف");
         });
       });
@@ -1024,13 +1025,13 @@
         desc: document.getElementById("pr-desc").value.trim(),
         link: document.getElementById("pr-link").value.trim()
       });
-      renderCode();
+      renderCode("projects");
       toast("أُضيف المشروع");
     });
     panel.querySelectorAll("[data-pr-del]").forEach((b) => {
       b.addEventListener("click", () => {
         S.deleteProject(b.dataset.prDel);
-        renderCode();
+        renderCode("projects");
         toast("حُذف");
       });
     });
