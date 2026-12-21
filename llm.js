@@ -292,6 +292,7 @@
       ],
       max_tokens: 500,
       temperature: 0.2,
+      response_format: { type: "json_object" },
       ...(p.noReason ? { reasoning: { enabled: false } } : {})
     }, p.key, ctrl && ctrl.signal);
     const msg = data && data.choices && data.choices[0] && data.choices[0].message;
