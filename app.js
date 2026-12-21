@@ -22,6 +22,7 @@
   const sheetBody = document.getElementById("sheet-body");
 
   const activeRuns = new Map();            // runId → { runId, chatId, stop }
+  let pending = [];                        // مرفقات الرسالة القادمة
   let streamEl = null;                     // عنصر نص الجواب في الستريمنج
   let live = { active: false, runId: "", text: "" }; // حالة الستريمنج
   let online = navigator.onLine;           // حالة الشبكة (بتتحدّث من أحداث المتصفح)
@@ -150,7 +151,9 @@
     brain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9.5 4.5a3 3 0 0 0-3 3 2.8 2.8 0 0 0-1.5 5 2.8 2.8 0 0 0 2 4.5 2.7 2.7 0 0 0 2.5 2.5V4.5z"/><path d="M14.5 4.5a3 3 0 0 1 3 3 2.8 2.8 0 0 1 1.5 5 2.8 2.8 0 0 1-2 4.5 2.7 2.7 0 0 1-2.5 2.5V4.5z"/></svg>',
     backup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 11l4 4 4-4"/><path d="M5 17v2.5h14V17"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7"/></svg>',
-    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
+    clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 12.5l4.6-4.6a2.6 2.6 0 1 1 3.7 3.7L10.6 18a4.2 4.2 0 0 1-6-6l6-6"/></svg>'
   };
 
   /* ---------------- الشيت ---------------- */
@@ -176,6 +179,7 @@
     const stats = S.stats();
     openSheet("القائمة",
       '<button class="menu-item" id="m-chats"><span class="ico">' + ICON.chat + "</span>المحادثات<small>" + stats.chats + "</small></button>" +
+      '<button class="menu-item" id="m-code"><span class="ico">' + ICON.code + "</span>البرمجة<small>" + (stats.snippets + stats.projects) + "</small></button>" +
       '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة منجز<small>" + stats.memory + "</small></button>" +
       '<button class="menu-item" id="m-theme"><span class="ico">' + ICON.theme + "</span>المظهر" +
       "<small>" + (dark ? "غامق" : "فاتح") + "</small></button>" +
@@ -191,6 +195,7 @@
     if (inst) inst.addEventListener("click", doInstall);
 
     document.getElementById("m-chats").addEventListener("click", () => { closeSheet(); location.hash = "#/chats"; });
+    document.getElementById("m-code").addEventListener("click", () => { closeSheet(); location.hash = "#/code"; });
     document.getElementById("m-memory").addEventListener("click", openMemory);
     document.getElementById("m-theme").addEventListener("click", () => { toggleTheme(); closeSheet(); });
     document.getElementById("m-settings").addEventListener("click", openSettings);
@@ -364,23 +369,8 @@
 
   /* ---------------- بدء تشغيل ---------------- */
 
-  function sendMessage(chatId) {
-    const goal = String(goalInput.value || "").trim();
-    if (goal.length < 2) { toast("اكتب رسالة أولًا"); return; }
-    if (!online) { toast("إرسال رسالة جديدة يحتاج اتصالًا بالإنترنت"); return; }
-
-    let chat = chatId ? S.getChat(chatId) : null;
-    if (chat && S.chatRuns(chat.id).some((r) => r.status === "running")) {
-      toast("منجز يعمل على رسالة سابقة في هذه المحادثة");
-      return;
-    }
-    if (!chat) chat = S.newChat();
-
-    goalInput.value = "";
-    updateSendButton();
-    if (location.hash !== "#/c/" + chat.id) location.hash = "#/c/" + chat.id;
-
-    const hooks = {
+  function makeHooks(chat) {
+    return {
       onPlan: () => refreshChat(chat.id),
       onStep: () => refreshChat(chat.id),
       onStepDone: () => refreshChat(chat.id),
@@ -403,8 +393,30 @@
         refreshChat(chat.id);
       }
     };
+  }
 
-    const started = window.MunjizAgent.start(goal, { chatId: chat.id, hooks: hooks });
+  function sendMessage(chatId) {
+    let goal = String(goalInput.value || "").trim();
+    if (goal.length < 2 && pending.length) goal = "اقرأ هذا المرفق وأخبرني بما فيه.";
+    if (goal.length < 2) { toast("اكتب رسالة أولًا"); return; }
+    if (!online) { toast("إرسال رسالة جديدة يحتاج اتصالًا بالإنترنت"); return; }
+
+    let chat = chatId ? S.getChat(chatId) : null;
+    if (chat && S.chatRuns(chat.id).some((r) => r.status === "running")) {
+      toast("منجز يعمل على رسالة سابقة في هذه المحادثة");
+      return;
+    }
+    if (!chat) chat = S.newChat();
+
+    goalInput.value = "";
+    updateSendButton();
+    const atts = pending.slice();
+    pending = [];
+    renderAttachBar();
+    if (location.hash !== "#/c/" + chat.id) location.hash = "#/c/" + chat.id;
+
+    const hooks = makeHooks(chat);
+    const started = window.MunjizAgent.start(goal, { chatId: chat.id, attachments: atts, hooks: hooks });
     activeRuns.set(started.run.id, started);
     renderChat(chat.id);
   }
@@ -438,14 +450,252 @@
     );
   }
 
+  /* ---------------- المرفقات ---------------- */
+
+  const MAX_TEXT = 20000;
+
+  function fmtSize(n) {
+    if (n == null) return "";
+    if (n < 1024) return n + " بايت";
+    if (n < 1024 * 1024) return Math.round(n / 1024) + " ك.ب";
+    return (n / (1024 * 1024)).toFixed(1) + " م.ب";
+  }
+
+  function renderAttachBar() {
+    const bar = document.getElementById("attach-bar");
+    if (!bar) return;
+    if (!pending.length) { bar.hidden = true; bar.innerHTML = ""; return; }
+    bar.hidden = false;
+    bar.innerHTML = pending.map((a, i) =>
+      '<div class="att-chip">' +
+      (a.kind === "image" && a.dataUrl
+        ? '<img src="' + a.dataUrl + '" alt="">'
+        : '<span class="att-ico">' + (a.kind === "image" ? "🖼" : "📄") + "</span>") +
+      '<span class="att-name">' + esc(a.name) + (a.text ? "" : " · يُقرأ عند الإرسال") + "</span>" +
+      '<button class="att-x" data-att="' + i + '" aria-label="إزالة">✕</button>' +
+      "</div>").join("");
+    bar.querySelectorAll("[data-att]").forEach((b) => {
+      b.addEventListener("click", () => { pending.splice(Number(b.dataset.att), 1); renderAttachBar(); });
+    });
+  }
+
+  function hasVisionProvider() {
+    const s = S.settings();
+    return !!(s.apiKey && s.apiBase && s.apiModel);
+  }
+
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 1280;
+          let w = img.width, h = img.height;
+          if (Math.max(w, h) > max) {
+            const k = max / Math.max(w, h);
+            w = Math.round(w * k);
+            h = Math.round(h * k);
+          }
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          let q = 0.82;
+          let url = c.toDataURL("image/jpeg", q);
+          while (url.length > 620000 && q > 0.45) { q -= 0.12; url = c.toDataURL("image/jpeg", q); }
+          resolve(url);
+        };
+        img.onerror = reject;
+        img.src = String(fr.result);
+      };
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => resolve(true);
+      s.onerror = () => reject(new Error("cdn"));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function loadPdfJs() {
+    if (window.pdfjsLib) return window.pdfjsLib;
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+    try {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    } catch (e) {}
+    return window.pdfjsLib;
+  }
+
+  async function extractPdf(file) {
+    const lib = await loadPdfJs();
+    const buf = await file.arrayBuffer();
+    const pdf = await lib.getDocument({ data: buf }).promise;
+    const pages = Math.min(pdf.numPages, 12);
+    let out = "";
+    for (let i = 1; i <= pages; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      out += tc.items.map((it) => it.str).join(" ") + "\n\n";
+      if (out.length > MAX_TEXT) break;
+    }
+    return { text: out.trim().slice(0, MAX_TEXT), pages: pdf.numPages };
+  }
+
+  async function extractDocx(file) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const dv = new DataView(buf.buffer);
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= 0 && i > buf.length - 66000; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("zip");
+    const count = dv.getUint16(eocd + 10, true);
+    let off = dv.getUint32(eocd + 16, true);
+    let target = null;
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) break;
+      const method = dv.getUint16(off + 10, true);
+      const compSize = dv.getUint32(off + 20, true);
+      const nameLen = dv.getUint16(off + 28, true);
+      const extraLen = dv.getUint16(off + 30, true);
+      const commentLen = dv.getUint16(off + 32, true);
+      const localOff = dv.getUint32(off + 42, true);
+      const name = new TextDecoder().decode(buf.subarray(off + 46, off + 46 + nameLen));
+      if (name === "word/document.xml") { target = { method: method, compSize: compSize, localOff: localOff }; break; }
+      off += 46 + nameLen + extraLen + commentLen;
+    }
+    if (!target) throw new Error("docx");
+    const lo = target.localOff;
+    const lnameLen = dv.getUint16(lo + 26, true);
+    const lextraLen = dv.getUint16(lo + 28, true);
+    const start = lo + 30 + lnameLen + lextraLen;
+    const comp = buf.subarray(start, start + target.compSize);
+    let bytes;
+    if (target.method === 0) {
+      bytes = comp;
+    } else {
+      if (typeof DecompressionStream === "undefined") throw new Error("no_inflate");
+      const ds = new DecompressionStream("deflate-raw");
+      const stream = new Blob([comp]).stream().pipeThrough(ds);
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    const xml = new TextDecoder().decode(bytes);
+    const text = xml
+      .replace(/<w:p[^>]*>/g, "\n")
+      .replace(/<w:tab[^>]*>/g, "\t")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/\n{3,}/g, "\n\n");
+    return { text: text.trim().slice(0, MAX_TEXT) };
+  }
+
+  async function ocrImage(dataUrl, onProgress) {
+    if (!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+    const out = await window.Tesseract.recognize(dataUrl, "ara+eng", {
+      logger: (m) => { if (onProgress && m.status === "recognizing text") onProgress(Math.round(m.progress * 100)); }
+    });
+    return String((out && out.data && out.data.text) || "").trim();
+  }
+
+  async function addFiles(files) {
+    const list = Array.from(files || []);
+    for (const f of list) {
+      if (pending.length >= 3) { toast("ثلاثة مرفقات كحد أقصى في الرسالة"); break; }
+      const name = f.name || "ملف";
+      const ext = (name.split(".").pop() || "").toLowerCase();
+      const base = { id: "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: name, size: f.size };
+      try {
+        if (/^image\//.test(f.type || "")) {
+          toast("أجهّز الصورة…");
+          const dataUrl = await compressImage(f);
+          const att = Object.assign({}, base, { kind: "image", dataUrl: dataUrl, text: "" });
+          pending.push(att);
+          renderAttachBar();
+          if (!hasVisionProvider()) {
+            toast("أقرأ نص الصورة… (أول مرة تأخذ وقتًا)");
+            try {
+              att.text = await ocrImage(dataUrl, (pc) => { if (pc % 25 === 0) toast("قراءة الصورة… " + pc + "%"); });
+            } catch (e) { att.text = ""; }
+            if (att.text) toast("تم استخراج نص الصورة");
+            renderAttachBar();
+          }
+        } else if (ext === "pdf") {
+          toast("أستخرج نص PDF…");
+          const r = await extractPdf(f);
+          if (!r.text) throw new Error("empty");
+          pending.push(Object.assign({}, base, { kind: "pdf", text: r.text, pages: r.pages }));
+        } else if (ext === "docx") {
+          toast("أستخرج نص الملف…");
+          const r = await extractDocx(f);
+          if (!r.text) throw new Error("empty");
+          pending.push(Object.assign({}, base, { kind: "doc", text: r.text }));
+        } else {
+          const text = String(await f.text()).slice(0, MAX_TEXT);
+          pending.push(Object.assign({}, base, { kind: "text", text: text }));
+        }
+      } catch (e) {
+        toast("تعذّر قراءة «" + name + "». جرّب ملفًا نصيًا أو صورة أوضح.");
+      }
+      renderAttachBar();
+    }
+  }
+
+  function pickFiles(kind) {
+    const input = document.createElement("input");
+    input.type = "file";
+    if (kind === "image") {
+      input.accept = "image/*";
+      input.multiple = false;
+    } else {
+      input.accept = ".txt,.md,.markdown,.json,.csv,.log,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.h,.cpp,.cs,.go,.rs,.php,.rb,.swift,.kt,.sql,.html,.css,.scss,.xml,.yml,.yaml,.sh,.env,.pdf,.docx";
+      input.multiple = true;
+    }
+    input.onchange = () => { addFiles(input.files); input.value = ""; };
+    input.click();
+  }
+
+  function openAttachSheet() {
+    openSheet("أضف إلى الرسالة",
+      '<button class="menu-item" id="at-img"><span class="ico">' + ICON.clip + "</span>صورة أو لقطة شاشة</button>" +
+      '<button class="menu-item" id="at-file"><span class="ico">' + ICON.note + "</span>ملف أو مستند</button>" +
+      '<button class="menu-item" id="at-ex"><span class="ico">' + ICON.info + "</span>أمثلة جاهزة</button>" +
+      '<p class="hint" style="margin-top:14px">الصور تُقرأ بالذكاء الاصطناعي، والملفات النصية وPDF وWord يُستخرج نصها على جهازك. ' +
+      "ثلاثة مرفقات كحد أقصى.</p>");
+    document.getElementById("at-img").addEventListener("click", () => { closeSheet(); pickFiles("image"); });
+    document.getElementById("at-file").addEventListener("click", () => { closeSheet(); pickFiles("file"); });
+    document.getElementById("at-ex").addEventListener("click", () => { closeSheet(); openExamples(); });
+  }
+
+  function attachmentsHTML(run) {
+    const atts = run.attachments || [];
+    if (!atts.length) return "";
+    return '<div class="att-list">' + atts.map((a) => {
+      if (a.kind === "image" && a.dataUrl) {
+        return '<div class="att-view"><img src="' + a.dataUrl + '" alt="' + esc(a.name) + '"></div>';
+      }
+      const label = a.kind === "image" ? "صورة" : a.kind === "pdf" ? "PDF" : a.kind === "doc" ? "مستند" : "ملف";
+      return '<div class="att-doc"><span class="att-ico">📄</span><span>' + esc(a.name) + "</span>" +
+        "<small>" + label + (a.pages ? " · " + a.pages + " صفحة" : "") +
+        (a.text ? " · نص مستخرج" : "") + "</small></div>";
+    }).join("") + "</div>";
+  }
+
   /* ---------------- تنسيق الجواب ---------------- */
 
   function inlineFormat(escaped) {
     return escaped.replace(/\*\*([^*]{1,80})\*\*/g, "<b>$1</b>");
   }
 
-  function answerBody(text) {
-    const lines = String(text || "").split(/\r?\n/);
+  function proseHTML(chunk) {
+    const lines = String(chunk || "").split(/\r?\n/);
     const out = [];
     let bullets = [];
     const flush = () => {
@@ -462,7 +712,26 @@
       out.push('<p class="ans-p">' + inlineFormat(esc(line)) + "</p>");
     });
     flush();
-    return out.join("") || "";
+    return out.join("");
+  }
+
+  function answerBody(text) {
+    const src = String(text || "");
+    if (src.indexOf("```") < 0) return proseHTML(src);
+    const out = [];
+    const re = /```([a-zA-Z0-9+#._-]*)\n?([\s\S]*?)```/g;
+    let last = 0, m;
+    while ((m = re.exec(src))) {
+      if (m.index > last) out.push(proseHTML(src.slice(last, m.index)));
+      const lang = (m[1] || "").toLowerCase();
+      const code = m[2].replace(/\s+$/, "");
+      out.push('<div class="code-block"><div class="code-head"><span>' + esc(lang || "code") +
+        '</span><button class="code-copy" type="button">نسخ</button></div><pre dir="ltr"><code>' +
+        esc(code) + "</code></pre></div>");
+      last = m.index + m[0].length;
+    }
+    if (last < src.length) out.push(proseHTML(src.slice(last)));
+    return out.join("");
   }
 
   function turnHTML(run) {
@@ -480,6 +749,7 @@
         (run.model ? (run.totalMs ? " · " : "") + esc(run.model) : "") + "</p>"
       : "";
     return '<div class="turn" data-run="' + run.id + '">' +
+      attachmentsHTML(run) +
       '<div class="run-goal">' + esc(run.goal) + "</div>" +
       (steps ? '<div class="steps">' + steps + "</div>" : "") +
       answerBlock + meta + "</div>";
@@ -599,6 +869,192 @@
       renderChats();
       toast("تم الحذف");
     });
+  }
+
+  /* ---------------- قسم البرمجة ---------------- */
+
+  const CODE_LANGS = [
+    ["auto", "تلقائي"], ["js", "JavaScript"], ["ts", "TypeScript"], ["python", "Python"],
+    ["html", "HTML"], ["css", "CSS"], ["php", "PHP"], ["java", "Java"], ["csharp", "C#"],
+    ["cpp", "C++"], ["sql", "SQL"], ["bash", "Shell"], ["other", "أخرى"]
+  ];
+  const CODE_QUICK = ["اشرح هذا الكود", "أصلح الخطأ فيه", "حسّن الكود", "اكتب اختبارات له"];
+
+  const codeDraft = { lang: "auto", code: "", question: "اشرح هذا الكود" };
+
+  function renderCode() {
+    composer.hidden = true;
+    const st = S.stats();
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
+      '<div class="title"><b>البرمجة</b><span>' + st.snippets + " مقتطف · " + st.projects + " مشروع</span></div>" +
+      '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
+
+    view.innerHTML =
+      '<div class="code-tabs">' +
+      '<button data-ctab="new" class="on">كود جديد</button>' +
+      '<button data-ctab="snippets">مقتطفاتي (' + st.snippets + ")</button>" +
+      '<button data-ctab="projects">مشاريعي (' + st.projects + ")</button>" +
+      "</div><div id=\"code-panel\"></div>";
+
+    document.getElementById("menu-btn").addEventListener("click", openMenu);
+    view.querySelectorAll("[data-ctab]").forEach((b) => {
+      b.addEventListener("click", () => {
+        view.querySelectorAll("[data-ctab]").forEach((x) => x.classList.toggle("on", x === b));
+        renderCodePanel(b.dataset.ctab);
+      });
+    });
+    renderCodePanel("new");
+  }
+
+  function renderCodePanel(tab) {
+    const panel = document.getElementById("code-panel");
+    if (!panel) return;
+
+    if (tab === "new") {
+      panel.innerHTML =
+        '<div class="field"><label>اللغة</label><select id="code-lang">' +
+        CODE_LANGS.map((l) => '<option value="' + l[0] + '"' + (codeDraft.lang === l[0] ? " selected" : "") + ">" + l[1] + "</option>").join("") +
+        "</select></div>" +
+        '<div class="field"><label>الكود</label>' +
+        '<textarea id="code-input" class="code-input" dir="ltr" spellcheck="false" placeholder="ألصق الكود هنا…">' + esc(codeDraft.code) + "</textarea></div>" +
+        '<div class="field"><label>ماذا تريد من منجز؟</label>' +
+        '<input id="code-q" value="' + esc(codeDraft.question) + '"></div>' +
+        '<div class="code-chips">' + CODE_QUICK.map((q) => '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>").join("") + "</div>" +
+        '<button class="btn-wide" id="code-send" style="margin-top:14px">أرسل إلى منجز</button>' +
+        '<button class="btn-check" id="code-save" style="margin-top:10px">احفظ كمقتطف</button>' +
+        '<p class="hint" style="margin-top:12px">وضع البرمجة يجاوب مباشرة بلا أدوات: كود كامل داخل صندوق نسخ، وشرح قصير تحته.</p>';
+
+      const ta = document.getElementById("code-input");
+      ta.addEventListener("input", () => { codeDraft.code = ta.value; });
+      const q = document.getElementById("code-q");
+      q.addEventListener("input", () => { codeDraft.question = q.value; });
+      document.getElementById("code-lang").addEventListener("change", (e) => { codeDraft.lang = e.target.value; });
+      panel.querySelectorAll("[data-q]").forEach((b) => {
+        b.addEventListener("click", () => { q.value = b.dataset.q; codeDraft.question = b.dataset.q; });
+      });
+      document.getElementById("code-send").addEventListener("click", sendCode);
+      document.getElementById("code-save").addEventListener("click", () => {
+        const code = document.getElementById("code-input").value.trim();
+        if (!code) { toast("لا يوجد كود لحفظه"); return; }
+        S.addSnippet({ title: code.split("\n")[0].slice(0, 60), lang: codeDraft.lang, code: code });
+        toast("حُفظ في مقتطفاتي");
+        renderCode();
+      });
+      return;
+    }
+
+    if (tab === "snippets") {
+      const list = S.snippets();
+      panel.innerHTML = list.length
+        ? list.map((sn) =>
+            '<div class="snip"><div class="snip-head"><b>' + esc(sn.title) + "</b><small>" +
+            esc(sn.lang || "") + " · " + esc(fmtTime(sn.at)) + "</small></div>" +
+            '<pre dir="ltr" class="snip-code">' + esc(sn.code.slice(0, 400)) + (sn.code.length > 400 ? "\n…" : "") + "</pre>" +
+            '<div class="snip-actions">' +
+            '<button data-snip-open="' + sn.id + '">فتح في المحرر</button>' +
+            '<button data-snip-copy="' + sn.id + '">نسخ</button>' +
+            '<button data-snip-del="' + sn.id + '" class="danger">حذف</button>' +
+            "</div></div>").join("")
+        : '<p class="empty">لا مقتطفات بعد.<br>احفظ أي كود من تبويب «كود جديد».</p>';
+
+      panel.querySelectorAll("[data-snip-open]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const sn = S.snippets().find((x) => x.id === b.dataset.snipOpen);
+          if (!sn) return;
+          codeDraft.code = sn.code;
+          codeDraft.lang = sn.lang || "auto";
+          view.querySelectorAll("[data-ctab]").forEach((x) => x.classList.toggle("on", x.dataset.ctab === "new"));
+          renderCodePanel("new");
+        });
+      });
+      panel.querySelectorAll("[data-snip-copy]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const sn = S.snippets().find((x) => x.id === b.dataset.snipCopy);
+          if (sn) copyText(sn.code);
+        });
+      });
+      panel.querySelectorAll("[data-snip-del]").forEach((b) => {
+        b.addEventListener("click", () => {
+          S.deleteSnippet(b.dataset.snipDel);
+          renderCode();
+          toast("حُذف");
+        });
+      });
+      return;
+    }
+
+    // المشاريع
+    const projects = S.projects();
+    panel.innerHTML =
+      '<div class="field"><label>مشروع جديد</label>' +
+      '<input id="pr-name" placeholder="اسم المشروع">' +
+      '<input id="pr-desc" placeholder="سطر عن المشروع" style="margin-top:8px">' +
+      '<input id="pr-link" placeholder="رابط المستودع أو الموقع (اختياري)" dir="ltr" style="margin-top:8px">' +
+      '<button class="btn-check" id="pr-add" style="margin-top:10px">أضف المشروع</button></div>' +
+      (projects.length
+        ? projects.map((p) =>
+            '<div class="proj"><div class="proj-head"><b>' + esc(p.name) + "</b>" +
+            '<button data-pr-del="' + p.id + '" aria-label="حذف">✕</button></div>' +
+            (p.desc ? '<p class="proj-desc">' + esc(p.desc) + "</p>" : "") +
+            (p.link ? '<a class="proj-link" href="' + esc(p.link) + '" target="_blank" rel="noopener" dir="ltr">' + esc(p.link) + "</a>" : "") +
+            "</div>").join("")
+        : '<p class="empty">لا مشاريع بعد.<br>أضف أول مشروع لتجمع فيه ما تبنيه.</p>');
+
+    document.getElementById("pr-add").addEventListener("click", () => {
+      const name = document.getElementById("pr-name").value.trim();
+      if (name.length < 2) { toast("اكتب اسم المشروع"); return; }
+      S.addProject({
+        name: name,
+        desc: document.getElementById("pr-desc").value.trim(),
+        link: document.getElementById("pr-link").value.trim()
+      });
+      renderCode();
+      toast("أُضيف المشروع");
+    });
+    panel.querySelectorAll("[data-pr-del]").forEach((b) => {
+      b.addEventListener("click", () => {
+        S.deleteProject(b.dataset.prDel);
+        renderCode();
+        toast("حُذف");
+      });
+    });
+  }
+
+  function sendCode() {
+    const ta = document.getElementById("code-input");
+    const code = ta ? ta.value.trim() : "";
+    const qEl = document.getElementById("code-q");
+    const question = (qEl && qEl.value.trim()) || "اشرح هذا الكود";
+    const lang = codeDraft.lang || "auto";
+    if (!code) { toast("ألصق الكود أولًا"); return; }
+    if (!online) { toast("الإرسال يحتاج اتصالًا بالإنترنت"); return; }
+
+    const chat = S.newChat("برمجة: " + (question.length > 28 ? question.slice(0, 28) + "…" : question));
+    location.hash = "#/c/" + chat.id;
+    const started = window.MunjizAgent.start(question, {
+      chatId: chat.id, mode: "code", code: code, lang: lang, hooks: makeHooks(chat)
+    });
+    activeRuns.set(started.run.id, started);
+    renderChat(chat.id);
+  }
+
+  function copyText(text) {
+    const t = String(text || "");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(() => toast("نُسخ"), () => fallbackCopy(t));
+    } else fallbackCopy(t);
+  }
+  function fallbackCopy(t) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = t;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      toast("نُسخ");
+    } catch (e) { toast("تعذّر النسخ"); }
   }
 
   /* ---------------- الذاكرة ---------------- */
@@ -740,10 +1196,10 @@
     }
   });
   sendBtn.addEventListener("click", () => {
-    if (goalInput.value.trim()) {
+    if (goalInput.value.trim() || pending.length) {
       const m = (location.hash || "").match(/^#\/c\/(.+)$/);
       sendMessage(m ? m[1] : null);
-    } else openExamples();
+    } else openAttachSheet();
   });
 
   /* ---------------- التوجيه ---------------- */
@@ -758,8 +1214,17 @@
       return;
     }
     if (hash.startsWith("#/chats") || hash.startsWith("#/runs")) { renderChats(); return; }
+    if (hash.startsWith("#/code")) { renderCode(); return; }
     renderHome();
   }
+
+  view.addEventListener("click", (e) => {
+    const btn = e.target.closest(".code-copy");
+    if (!btn) return;
+    const block = btn.closest(".code-block");
+    const code = block && block.querySelector("code");
+    if (code) copyText(code.textContent);
+  });
 
   window.addEventListener("hashchange", route);
 
@@ -780,6 +1245,11 @@
   window.MunjizApp = {
     openMenu, openInstallHelp, openSettings, openMemory, openBackup, openChats: renderChats,
     setOnline: (v) => { online = !!v; route(); },
+    attach: (list) => { pending = Array.isArray(list) ? list : []; renderAttachBar(); return pending.length; },
+    addFiles: (files) => addFiles(files),
+    openAttachSheet: openAttachSheet,
+    renderCode: renderCode,
+    sendCode: sendCode,
     send: (text) => { goalInput.value = text; const m = (location.hash || "").match(/^#\/c\/(.+)$/); sendMessage(m ? m[1] : null); },
     store: S
   };

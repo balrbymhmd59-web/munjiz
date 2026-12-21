@@ -61,6 +61,28 @@
     "7) لا تزيد على ستة أسطر."
   ].join("\n");
 
+  const ATTACH_SYS = [
+    "أنت «منجز». المستخدم أرفق صورة أو ملفًا ويسأل عنه.",
+    "اقرأ المرفقات بعناية وأجب عن سؤاله بالعربية الفصحى.",
+    "قواعد:",
+    "1) استند إلى ما في المرفق فعلًا؛ لا تخترع تفاصيل غير ظاهرة فيه.",
+    "2) إن كان المرفق غير واضح أو ناقص فقل ذلك في سطر واحد.",
+    "3) ابدأ بالنتيجة مباشرة، ثم التفاصيل في أسطر تبدأ بـ «- » عند الحاجة.",
+    "4) استخدم الأرقام كما هي في المرفق. لا رقم من عندك.",
+    "5) لا تزيد على عشرة أسطر، وبلا عناوين ولا جداول."
+  ].join("\n");
+
+  const CODE_SYS = [
+    "أنت «منجز» في وضع البرمجة: مهندس برمجيات عملي.",
+    "اكتب الشرح بالعربية الفصحى، واترك الكود بلغته كما هو.",
+    "قواعد:",
+    "1) ابدأ بسطر واحد يقول ما ستفعله أو ما وجدته.",
+    "2) ضع الكود الكامل القابل للنسخ داخل ``` مع اسم اللغة.",
+    "3) بعد الكود اشرح التغيير في نقاط قصيرة، بلا كلام زائد.",
+    "4) لا تفترض مكتبات غير موجودة، واذكر أي متطلب في سطر واحد.",
+    "5) لو كان الكود ناقصًا فاطلب الجزء الناقص في سطر واحد."
+  ].join("\n");
+
   const ADAPT_SYS = [
     "أنت «منجز». فشلت خطوة في الخطة. اختر أداة واحدة تُكمل الهدف، أو finish إن لم يكن هناك فائدة.",
     "الأدوات: calc{expression} js{code} search{query} fetch{url} notes{action,text} clock{} finish{answer}"
@@ -643,6 +665,87 @@
     throw new Error("answer_failed");
   }
 
+  /** جواب على مرفقات: صور (vision) أو نصوص مستخرجة من ملفات */
+  async function answerWithAttachments(state, ctrl, onDelta) {
+    const atts = state.attachments || [];
+    const images = atts.filter((a) => a.kind === "image" && a.dataUrl && !a.text);
+    const texts = atts.filter((a) => a.text);
+    const textBlock = texts
+      .map((a) => "--- " + (a.kind === "image" ? "نص مستخرج من صورة: " : "ملف: ") + a.name + " ---\n" + String(a.text).slice(0, 12000))
+      .join("\n\n");
+    const ask = "سؤال المستخدم: " + state.goal + (textBlock ? "\n\nمحتوى المرفقات:\n" + textBlock : "");
+
+    const chain = [];
+    const custom = customProvider();
+    if (custom) chain.push({ url: custom.url, key: custom.key, model: custom.model, withImages: true, maxTokens: 900 });
+    if (images.length) {
+      chain.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", withImages: true, maxTokens: 800, noReason: true });
+      chain.push({ url: KILO, model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", withImages: true, maxTokens: 800 });
+    }
+    TEXT_MODELS.forEach((m) => chain.push({ url: KILO, model: m.model, noReason: m.noReason, maxTokens: 800 }));
+    chain.push({ url: POLLI, model: "openai", maxTokens: 800 });
+
+    let lastErr = null;
+    for (const p of chain) {
+      if (ctrl && ctrl.stopped) throw new Error("stopped");
+      try {
+        let content;
+        if (p.withImages && images.length) {
+          content = [{ type: "text", text: ask }].concat(images.map((a) => ({ type: "image_url", image_url: { url: a.dataUrl } })));
+        } else {
+          if (!textBlock && images.length) continue; // مفيش نص نقرأه على المسار النصي
+          content = ask;
+        }
+        const body = {
+          model: p.model,
+          messages: [{ role: "system", content: ATTACH_SYS }, { role: "user", content: content }],
+          max_tokens: p.maxTokens,
+          temperature: 0.2
+        };
+        const extra = p.noReason ? { reasoning: { enabled: false } } : null;
+        const text = await streamText(p.url, body, p.key, ctrl && ctrl.signal, (chunk, full) => {
+          if (onDelta) onDelta(chunk, full);
+        }, extra);
+        if (text) return { text: text, model: p.model };
+      } catch (e) {
+        if (String(e && e.message) === "stopped") throw e;
+        if (p.key && isKeyOrModelError(e)) throw providerError(e, p.model);
+        lastErr = e;
+      }
+    }
+    if (lastErr) throw lastErr;
+    throw new Error("attach_failed");
+  }
+
+  /** جواب في وضع البرمجة (بلا أدوات، وبلا فحص عربي على الكود) */
+  async function codeAnswer(state, ctrl, onDelta) {
+    const chain = [];
+    const custom = customProvider();
+    if (custom) chain.push({ url: custom.url, key: custom.key, model: custom.model, maxTokens: 2000 });
+    TEXT_MODELS.forEach((m) => chain.push({ url: KILO, model: m.model, noReason: m.noReason, maxTokens: 2000 }));
+    const user = "المهمة: " + state.goal +
+      (state.lang ? "\nاللغة: " + state.lang : "") +
+      "\n\nالكود:\n```" + (state.lang || "") + "\n" + String(state.code || "").slice(0, 12000) + "\n```" +
+      (state.extra ? "\n\nملاحظات إضافية: " + state.extra : "");
+    const messages = [{ role: "system", content: CODE_SYS }, { role: "user", content: user }];
+    let lastErr = null;
+    for (const p of chain) {
+      if (ctrl && ctrl.stopped) throw new Error("stopped");
+      try {
+        const text = await streamText(p.url, { model: p.model, messages: messages, max_tokens: p.maxTokens, temperature: 0.2 },
+          p.key, ctrl && ctrl.signal, (chunk, full) => { if (onDelta) onDelta(chunk, full); },
+          p.noReason ? { reasoning: { enabled: false } } : null);
+        if (text) return { text: text, model: p.model };
+      } catch (e) {
+        if (String(e && e.message) === "stopped") throw e;
+        if (p.key && isKeyOrModelError(e)) throw providerError(e, p.model);
+        lastErr = e;
+      }
+    }
+    if (lastErr) throw lastErr;
+    throw new Error("code_failed");
+  }
+
   /** يستخرج حقائق ثابتة عن المستخدم بعد كل جواب — بيشتغل في الخلفية */
   async function extractMemory(goal, answer, known) {
     const chain = [];
@@ -690,6 +793,8 @@
     adapt: adapt,
     fixCalc: fixCalc,
     answer: answer,
+    answerWithAttachments: answerWithAttachments,
+    codeAnswer: codeAnswer,
     checkArabic: checkArabic,
     verify: verify,
     listModels: listModels,

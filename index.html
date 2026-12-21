@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <!--
@@ -32,6 +32,9 @@
   <div class="app">
     <header id="topbar" class="topbar"></header>
     <main id="view" class="view" aria-live="polite"></main>
+
+    <!-- شريط المرفقات: يظهر فوق الكبسولة لما يكون فيه ملف مرفق -->
+    <div id="attach-bar" class="attach-bar" hidden></div>
 
     <!-- كبسولة الإدخال: الميك في ناحية، والزر التاني في الناحية التانية -->
     <div id="composer" class="composer" hidden>
@@ -63,10 +66,10 @@
     </div>
   </div>
 
-  <script src="store.js?v=11"></script>
-  <script src="tools.js?v=11"></script>
-  <script src="llm.js?v=11"></script>
-  <script src="agent.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="store.js?v=12"></script>
+  <script src="tools.js?v=12"></script>
+  <script src="llm.js?v=12"></script>
+  <script src="agent.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

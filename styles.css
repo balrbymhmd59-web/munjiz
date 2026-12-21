@@ -311,3 +311,65 @@ input, textarea, select { font-family: inherit; }
 .mem-item span { flex: 1; }
 .mem-item button { color: var(--dim); font-size: 13px; padding: 2px 6px; }
 .mem-stat { color: var(--muted); font-size: 13px; font-weight: 700; background: var(--bg-soft); border-radius: 14px; padding: 12px 14px; text-align: center; }
+
+/* ---------- المرفقات ---------- */
+.attach-bar {
+  position: fixed; inset-inline: 0; bottom: calc(74px + var(--safe-bottom)); z-index: 29;
+  max-width: 520px; margin: 0 auto;
+  display: flex; gap: 8px; overflow-x: auto;
+  padding: 8px calc(14px + env(safe-area-inset-left)) 8px calc(14px + env(safe-area-inset-right));
+  background: linear-gradient(to top, var(--bg) 70%, transparent);
+}
+.attach-bar[hidden] { display: none; }
+.att-chip {
+  flex: none; display: flex; align-items: center; gap: 7px;
+  background: var(--bg-soft); border: 1px solid var(--line);
+  border-radius: 14px; padding: 6px 8px; max-width: 210px;
+}
+.att-chip img { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; }
+.att-ico { font-size: 16px; }
+.att-name { font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-x { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); color: var(--muted); font-size: 11px; display: grid; place-items: center; }
+
+.att-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
+.att-view img { max-width: 100%; border-radius: 16px; display: block; border: 1px solid var(--line); }
+.att-doc {
+  display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;
+  background: var(--bg-soft); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px;
+}
+.att-doc small { color: var(--dim); font-size: 11px; font-weight: 600; margin-inline-start: auto; white-space: nowrap; }
+
+/* ---------- صناديق الكود ---------- */
+.code-block { margin: 12px 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--bg-soft); }
+.code-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+.code-head span { font-size: 11px; font-weight: 700; color: var(--dim); font-family: var(--mono); text-transform: lowercase; }
+.code-copy { font-size: 11.5px; font-weight: 700; color: var(--accent); padding: 2px 8px; border-radius: 8px; }
+.code-block pre { margin: 0; padding: 12px; overflow-x: auto; }
+.code-block code { font-family: var(--mono); font-size: 12.5px; line-height: 1.7; color: var(--text); white-space: pre; }
+
+/* ---------- قسم البرمجة ---------- */
+.code-tabs { display: flex; gap: 4px; background: var(--bg-soft); border-radius: 999px; padding: 4px; margin: 12px 0 18px; }
+.code-tabs button { flex: 1; padding: 9px 4px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.code-tabs button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.code-input {
+  width: 100%; min-height: 190px; resize: vertical;
+  background: var(--bg-soft); border: 1px solid var(--line); border-radius: 14px;
+  padding: 13px; color: var(--text); font-family: var(--mono); font-size: 12.5px; line-height: 1.7;
+  outline: none; text-align: left;
+}
+.code-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.code-chips button {
+  padding: 8px 14px; border-radius: 999px; background: var(--bg-soft);
+  border: 1px solid var(--line); font-size: 12.5px; font-weight: 700; color: var(--muted);
+}
+.snip, .proj { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; background: var(--bg-soft); }
+.snip-head, .proj-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.snip-head b, .proj-head b { font-size: 13.5px; font-weight: 700; }
+.snip-head small { color: var(--dim); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.snip-code { margin: 10px 0; font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: var(--muted); overflow-x: auto; max-height: 130px; }
+.snip-actions { display: flex; gap: 8px; }
+.snip-actions button { flex: 1; padding: 8px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.snip-actions .danger { color: var(--danger); }
+.proj-desc { font-size: 12.5px; font-weight: 500; color: var(--muted); line-height: 1.8; margin: 8px 0 0; }
+.proj-link { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--accent); word-break: break-all; }
+.proj-head button { color: var(--dim); font-size: 13px; }

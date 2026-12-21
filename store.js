@@ -32,7 +32,8 @@
     chats: [],
     runs: [],
     memory: [],
-    notes: []
+    notes: [],
+    code: { snippets: [], projects: [] }
   });
 
   function uid(prefix) {
@@ -42,13 +43,18 @@
   function normalize(obj) {
     const base = defaults();
     if (!obj || typeof obj !== "object") return base;
+    const code = obj.code && typeof obj.code === "object" ? obj.code : {};
     return {
       version: 2,
       settings: Object.assign(base.settings, obj.settings || {}),
       chats: Array.isArray(obj.chats) ? obj.chats : [],
       runs: Array.isArray(obj.runs) ? obj.runs : [],
       memory: Array.isArray(obj.memory) ? obj.memory : [],
-      notes: Array.isArray(obj.notes) ? obj.notes : []
+      notes: Array.isArray(obj.notes) ? obj.notes : [],
+      code: {
+        snippets: Array.isArray(code.snippets) ? code.snippets : [],
+        projects: Array.isArray(code.projects) ? code.projects : []
+      }
     };
   }
 
@@ -101,6 +107,15 @@
   function titleOf(text) {
     const t = String(text || "").replace(/\s+/g, " ").trim();
     return t.length > 44 ? t.slice(0, 44) + "…" : (t || "محادثة جديدة");
+  }
+
+  // الصور بتتخزن كـ data URL — بنحتفظ بآخر 12 صورة بس عشان المساحة
+  function trimImages() {
+    const withImg = state.runs.filter((r) => (r.attachments || []).some((a) => a.kind === "image" && a.dataUrl));
+    if (withImg.length <= 12) return;
+    withImg.slice(0, withImg.length - 12).forEach((r) => {
+      (r.attachments || []).forEach((a) => { if (a.kind === "image") { a.dataUrl = ""; a.trimmed = true; } });
+    });
   }
 
   const Store = {
@@ -172,10 +187,12 @@
     getRun(id) {
       return state.runs.find((r) => r.id === id) || null;
     },
-    newRun(goal, chatId) {
+    newRun(goal, chatId, extra) {
       const run = {
         id: uid("r"),
         chatId: chatId || null,
+        mode: "",
+        attachments: [],
         goal: String(goal || ""),
         status: "running",
         plan: [],
@@ -187,7 +204,9 @@
         finishedAt: 0,
         totalMs: 0
       };
+      if (extra && typeof extra === "object") Object.assign(run, extra);
       state.runs.push(run);
+      trimImages();
       if (state.runs.length > MAX_RUNS) {
         const excess = state.runs.length - MAX_RUNS;
         const removed = state.runs.splice(0, excess).map((r) => r.id);
@@ -250,6 +269,52 @@
       save();
     },
 
+    /* ---------------- البرمجة ---------------- */
+
+    snippets: () => state.code.snippets,
+    addSnippet(item) {
+      const it = item || {};
+      const code = String(it.code || "");
+      if (!code.trim()) return null;
+      const snip = {
+        id: uid("s"),
+        title: String(it.title || "").trim().slice(0, 80) || "مقتطف بلا عنوان",
+        lang: String(it.lang || "").trim().slice(0, 20),
+        code: code.slice(0, 20000),
+        at: Date.now()
+      };
+      state.code.snippets.unshift(snip);
+      if (state.code.snippets.length > 80) state.code.snippets.length = 80;
+      save();
+      return snip;
+    },
+    deleteSnippet(id) {
+      state.code.snippets = state.code.snippets.filter((s) => s.id !== id);
+      save();
+    },
+
+    projects: () => state.code.projects,
+    addProject(item) {
+      const it = item || {};
+      const name = String(it.name || "").trim();
+      if (name.length < 2) return null;
+      const pr = {
+        id: uid("p"),
+        name: name.slice(0, 60),
+        desc: String(it.desc || "").trim().slice(0, 400),
+        link: String(it.link || "").trim().slice(0, 300),
+        at: Date.now()
+      };
+      state.code.projects.unshift(pr);
+      if (state.code.projects.length > 40) state.code.projects.length = 40;
+      save();
+      return pr;
+    },
+    deleteProject(id) {
+      state.code.projects = state.code.projects.filter((p) => p.id !== id);
+      save();
+    },
+
     /* ---------------- الملاحظات ---------------- */
 
     notes: () => state.notes,
@@ -279,7 +344,8 @@
         chats: state.chats,
         runs: state.runs,
         memory: state.memory,
-        notes: state.notes
+        notes: state.notes,
+        code: state.code
       };
     },
     importAll(obj, mode) {
@@ -303,6 +369,14 @@
           if (!haveMem[String(m.text).toLowerCase()]) state.memory.push(m);
         });
         state.chats.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        if (data.code) {
+          const haveSnip = {};
+          state.code.snippets.forEach((x) => { haveSnip[x.id] = true; });
+          (data.code.snippets || []).forEach((x) => { if (!haveSnip[x.id]) state.code.snippets.push(x); });
+          const havePr = {};
+          state.code.projects.forEach((x) => { havePr[x.id] = true; });
+          (data.code.projects || []).forEach((x) => { if (!havePr[x.id]) state.code.projects.push(x); });
+        }
       }
       save();
       return {
@@ -316,7 +390,9 @@
         chats: state.chats.length,
         runs: state.runs.length,
         memory: state.memory.length,
-        notes: state.notes.length
+        notes: state.notes.length,
+        snippets: state.code.snippets.length,
+        projects: state.code.projects.length
       };
     }
   };
