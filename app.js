@@ -484,6 +484,15 @@
     return !!(s.apiKey && s.apiBase && s.apiModel);
   }
 
+  function readDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result));
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+  }
+
   function compressImage(file) {
     return new Promise((resolve, reject) => {
       const fr = new FileReader();
@@ -616,6 +625,7 @@
       try {
         if (/^image\//.test(f.type || "")) {
           toast("أجهّز الصورة…");
+          const rawUrl = await readDataUrl(f);
           const dataUrl = await compressImage(f);
           const att = Object.assign({}, base, { kind: "image", dataUrl: dataUrl, text: "" });
           pending.push(att);
@@ -623,7 +633,7 @@
           if (!hasVisionProvider()) {
             toast("أقرأ نص الصورة… (أول مرة تأخذ وقتًا)");
             try {
-              att.text = await ocrImage(dataUrl, (pc) => { if (pc % 25 === 0) toast("قراءة الصورة… " + pc + "%"); });
+              att.text = await ocrImage(rawUrl, (pc) => { if (pc % 25 === 0) toast("قراءة الصورة… " + pc + "%"); });
             } catch (e) { att.text = ""; }
             if (att.text) toast("تم استخراج نص الصورة");
             renderAttachBar();
