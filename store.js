@@ -18,6 +18,7 @@
   const MAX_CHATS = 60;      // أقصى عدد محادثات
   const MAX_MEMORY = 60;     // أقصى عدد حقائق في الذاكرة
   const MAX_NOTES = 100;
+  const MAX_ARTIFACTS = 40;  // أقصى عدد معاينات محفوظة
 
   const defaults = () => ({
     version: 2,
@@ -33,7 +34,8 @@
     runs: [],
     memory: [],
     notes: [],
-    code: { snippets: [], projects: [] }
+    code: { snippets: [], projects: [] },
+    artifacts: []
   });
 
   function uid(prefix) {
@@ -54,7 +56,8 @@
       code: {
         snippets: Array.isArray(code.snippets) ? code.snippets : [],
         projects: Array.isArray(code.projects) ? code.projects : []
-      }
+      },
+      artifacts: Array.isArray(obj.artifacts) ? obj.artifacts : []
     };
   }
 
@@ -315,6 +318,56 @@
       save();
     },
 
+    /* ---------------- المعاينات (Artifacts) ---------------- */
+
+    artifacts: () => state.artifacts,
+    getArtifact(id) {
+      return state.artifacts.find((a) => a.id === id) || null;
+    },
+    addArtifact(item) {
+      const it = item || {};
+      const code = String(it.code || "");
+      if (!code.trim()) return null;
+      const art = {
+        id: uid("g"),
+        title: String(it.title || "").replace(/\s+/g, " ").trim().slice(0, 80) || "معاينة",
+        kind: it.kind === "svg" ? "svg" : "html",
+        code: code.slice(0, 120000),
+        chatId: String(it.chatId || ""),
+        runId: String(it.runId || ""),
+        truncated: !!it.truncated,
+        saved: false,
+        at: Date.now(),
+        updatedAt: Date.now()
+      };
+      state.artifacts.unshift(art);
+      if (state.artifacts.length > MAX_ARTIFACTS) {
+        // نمسح الأقدم غير المحفوظ أولًا، ولو كله محفوظ نمسح الأقدم
+        const idx = state.artifacts.map((a, i) => ({ a, i })).filter((x) => !x.a.saved).map((x) => x.i).pop();
+        state.artifacts.splice(idx == null ? state.artifacts.length - 1 : idx, 1);
+      }
+      save();
+      return art;
+    },
+    updateArtifact(id, patch) {
+      const art = Store.getArtifact(id);
+      if (!art) return null;
+      Object.assign(art, patch || {});
+      art.updatedAt = Date.now();
+      save();
+      return art;
+    },
+    deleteArtifact(id) {
+      state.artifacts = state.artifacts.filter((a) => a.id !== id);
+      state.runs.forEach((r) => { if (r.artifact === id) r.artifact = ""; });
+      save();
+    },
+    clearArtifacts() {
+      state.artifacts = [];
+      state.runs.forEach((r) => { r.artifact = ""; });
+      save();
+    },
+
     /* ---------------- الملاحظات ---------------- */
 
     notes: () => state.notes,
@@ -345,7 +398,8 @@
         runs: state.runs,
         memory: state.memory,
         notes: state.notes,
-        code: state.code
+        code: state.code,
+        artifacts: state.artifacts
       };
     },
     importAll(obj, mode) {
@@ -368,6 +422,9 @@
         data.memory.forEach((m) => {
           if (!haveMem[String(m.text).toLowerCase()]) state.memory.push(m);
         });
+        const haveArt = {};
+        state.artifacts.forEach((x) => { haveArt[x.id] = true; });
+        (data.artifacts || []).forEach((x) => { if (!haveArt[x.id]) state.artifacts.push(x); });
         state.chats.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         if (data.code) {
           const haveSnip = {};
@@ -382,7 +439,8 @@
       return {
         chats: state.chats.length,
         runs: state.runs.length,
-        memory: state.memory.length
+        memory: state.memory.length,
+        artifacts: state.artifacts.length
       };
     },
     stats() {
@@ -392,7 +450,8 @@
         memory: state.memory.length,
         notes: state.notes.length,
         snippets: state.code.snippets.length,
-        projects: state.code.projects.length
+        projects: state.code.projects.length,
+        artifacts: state.artifacts.length
       };
     }
   };

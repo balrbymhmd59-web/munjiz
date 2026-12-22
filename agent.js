@@ -4,6 +4,7 @@
    ثلاثة مسارات:
      1) مرفقات (صورة/ملف): جواب مباشر عن المرفق، بلا خطة ولا أدوات.
      2) وضع البرمجة: جواب مباشر بكود، بلا أدوات.
+     2ب) وضع المعاينة الحية: صفحة HTML كاملة تتعرض في إطار معزول.
      3) الهدف العادي: خطة (خطوة لـ5) → تنفيذ الخطوات، والمستقلة
         منها بالتوازي → جواب نهائي بالستريمنج.
    بعد كل جواب (غير البرمجة) بيتحدّث ملف الذاكرة في الخلفية.
@@ -44,12 +45,17 @@
       emit("onRun", run);
       try {
         const memory = store.memory().map((m) => m.text).slice(0, 20);
-        const direct = run.mode === "code" || (run.attachments || []).length;
+        const direct = run.mode === "code" || run.mode === "artifact" || (run.attachments || []).length;
 
         if (direct) {
           /* ---------- مسار مباشر: مرفقات أو برمجة ---------- */
           emit("onAnswerStart", run);
-          const res = run.mode === "code"
+          const res = run.mode === "artifact"
+            ? await window.MunjizLLM.artifactAnswer(
+                { goal: run.goal, memory: memory }, ctrl,
+                (chunk, full) => emit("onAnswerDelta", run, full),
+                () => emit("onAnswerReset", run))
+            : run.mode === "code"
             ? await window.MunjizLLM.codeAnswer(
                 { goal: run.goal, code: run.code, lang: run.lang, extra: run.note }, ctrl,
                 (chunk, full) => emit("onAnswerDelta", run, full))
@@ -165,6 +171,12 @@
           }
         }
 
+        // معاينة حية: نحوّل أي صفحة كاملة في الجواب إلى معاينة قابلة للتشغيل
+        try {
+          const art = window.MunjizArt && window.MunjizArt.capture(run);
+          if (art) run.artifact = art.id;
+        } catch (e) {}
+
         run.status = ctrl.stopped ? "stopped" : "done";
         if (ctrl.stopped && !run.answer) run.answer = "تم إيقاف التشغيل.";
         run.totalMs = Date.now() - t0;
@@ -206,6 +218,9 @@
     const msg = String((e && e.message) || e || "");
     if (/attach_failed/i.test(msg)) {
       return "تعذّر قراءة المرفق. جرّب صورة أوضح أو ملفًا أصغر، أو ألصق النص في الرسالة.";
+    }
+    if (/artifact_failed/i.test(msg)) {
+      return "تعذّر بناء المعاينة الآن. أعد المحاولة بعد لحظات، أو اطلب صفحة أبسط.";
     }
     if (/code_failed/i.test(msg)) {
       return "تعذّر الحصول على جواب الآن. أعد المحاولة بعد لحظات.";

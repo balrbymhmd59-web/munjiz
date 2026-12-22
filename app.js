@@ -10,6 +10,7 @@
 (function () {
   const S = window.MunjizStore;
   const T = window.MunjizTools;
+  const A = window.MunjizArt;
   const view = document.getElementById("view");
   const topbar = document.getElementById("topbar");
   const composer = document.getElementById("composer");
@@ -23,6 +24,7 @@
 
   const activeRuns = new Map();            // runId → { runId, chatId, stop }
   let pending = [];                        // مرفقات الرسالة القادمة
+  let artMode = false;                     // وضع المعاينة الحية للرسالة القادمة
   let streamEl = null;                     // عنصر نص الجواب في الستريمنج
   let live = { active: false, runId: "", text: "" }; // حالة الستريمنج
   let online = navigator.onLine;           // حالة الشبكة (بتتحدّث من أحداث المتصفح)
@@ -153,7 +155,12 @@
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
-    clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 12.5l4.6-4.6a2.6 2.6 0 1 1 3.7 3.7L10.6 18a4.2 4.2 0 0 1-6-6l6-6"/></svg>'
+    clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 12.5l4.6-4.6a2.6 2.6 0 1 1 3.7 3.7L10.6 18a4.2 4.2 0 0 1-6-6l6-6"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5l10 6.5-10 6.5z"/></svg>',
+    expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 19h14"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12a7 7 0 1 1-2.5-5.4"/><path d="M19 4v4h-4"/></svg>',
+    save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11L19 7.5v12H5z"/><path d="M8.5 4.5v5h7v-5"/><path d="M8.5 19v-5.5h7V19"/></svg>'
   };
 
   /* ---------------- الشيت ---------------- */
@@ -180,6 +187,7 @@
     openSheet("القائمة",
       '<button class="menu-item" id="m-chats"><span class="ico">' + ICON.chat + "</span>المحادثات<small>" + stats.chats + "</small></button>" +
       '<button class="menu-item" id="m-code"><span class="ico">' + ICON.code + "</span>البرمجة<small>" + (stats.snippets + stats.projects) + "</small></button>" +
+      '<button class="menu-item" id="m-art"><span class="ico">' + ICON.play + "</span>المعاينات<small>" + stats.artifacts + "</small></button>" +
       '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة منجز<small>" + stats.memory + "</small></button>" +
       '<button class="menu-item" id="m-theme"><span class="ico">' + ICON.theme + "</span>المظهر" +
       "<small>" + (dark ? "غامق" : "فاتح") + "</small></button>" +
@@ -196,6 +204,7 @@
 
     document.getElementById("m-chats").addEventListener("click", () => { closeSheet(); location.hash = "#/chats"; });
     document.getElementById("m-code").addEventListener("click", () => { closeSheet(); location.hash = "#/code"; });
+    document.getElementById("m-art").addEventListener("click", () => { closeSheet(); location.hash = "#/artifacts"; });
     document.getElementById("m-memory").addEventListener("click", openMemory);
     document.getElementById("m-theme").addEventListener("click", () => { toggleTheme(); closeSheet(); });
     document.getElementById("m-settings").addEventListener("click", openSettings);
@@ -349,17 +358,22 @@
 
   function openExamples() {
     const examples = [
-      "احسب 17% من 2450 وأخبرني بالناتج",
-      "ما عدد سكان اليابان وأكبر ثلاث مدن فيها؟",
-      "ابحث عن سعر الدولار اليوم في مصر واحسب 200 دولار بالجنيه",
-      "احسب الفرق بين 12 مارس و4 يوليو",
-      "سجّل في الملاحظات: مقابلة يوم الأحد الساعة الخامسة"
+      { t: "اعمل لي تطبيق مؤقت بومودورو بسيط", art: true },
+      { t: "صمّم لي آلة حاسبة أنيقة تعمل على الموبايل", art: true },
+      { t: "اعمل صفحة تهنئة عيد ميلاد فيها رسالة متحركة", art: true },
+      { t: "احسب 17% من 2450 وأخبرني بالناتج" },
+      { t: "ما عدد سكان اليابان وأكبر ثلاث مدن فيها؟" },
+      { t: "ابحث عن سعر الدولار اليوم في مصر واحسب 200 دولار بالجنيه" }
     ];
     openSheet("أمثلة",
-      examples.map((e, i) => '<button class="menu-item" data-ex="' + i + '">' + esc(e) + "</button>").join(""));
+      examples.map((e, i) => '<button class="menu-item" data-ex="' + i + '">' +
+        (e.art ? '<span class="ico">' + ICON.play + "</span>" : "") + esc(e.t) + "</button>").join(""));
     sheetBody.querySelectorAll("[data-ex]").forEach((b) => {
       b.addEventListener("click", () => {
-        goalInput.value = examples[Number(b.dataset.ex)];
+        const ex = examples[Number(b.dataset.ex)];
+        goalInput.value = ex.t;
+        artMode = !!ex.art;
+        renderAttachBar();
         closeSheet();
         updateSendButton();
         goalInput.focus();
@@ -379,6 +393,7 @@
         refreshChat(chat.id);
       },
       onAnswerDelta: (run, full) => {
+        if (run.mode === "artifact") return; // نبني في الخلفية ونعرض المعاينة جاهزة
         live.text = full;
         if (streamEl && live.runId === run.id) streamEl.innerHTML = answerBody(full);
         else refreshChat(chat.id);
@@ -412,11 +427,13 @@
     updateSendButton();
     const atts = pending.slice();
     pending = [];
+    const mode = artMode ? "artifact" : "";
+    artMode = false;
     renderAttachBar();
     if (location.hash !== "#/c/" + chat.id) location.hash = "#/c/" + chat.id;
 
     const hooks = makeHooks(chat);
-    const started = window.MunjizAgent.start(goal, { chatId: chat.id, attachments: atts, hooks: hooks });
+    const started = window.MunjizAgent.start(goal, { chatId: chat.id, attachments: atts, mode: mode, hooks: hooks });
     activeRuns.set(started.run.id, started);
     renderChat(chat.id);
   }
@@ -464,9 +481,13 @@
   function renderAttachBar() {
     const bar = document.getElementById("attach-bar");
     if (!bar) return;
-    if (!pending.length) { bar.hidden = true; bar.innerHTML = ""; return; }
+    const modeChip = artMode
+      ? '<div class="att-chip mode-chip"><span>' + ICON.play + "معاينة حية</span>" +
+        '<button type="button" id="mode-clear" aria-label="إلغاء">✕</button></div>'
+      : "";
+    if (!pending.length && !artMode) { bar.hidden = true; bar.innerHTML = ""; return; }
     bar.hidden = false;
-    bar.innerHTML = pending.map((a, i) =>
+    bar.innerHTML = modeChip + pending.map((a, i) =>
       '<div class="att-chip">' +
       (a.kind === "image" && a.dataUrl
         ? '<img src="' + a.dataUrl + '" alt="">'
@@ -478,6 +499,15 @@
       b.addEventListener("click", () => { pending.splice(Number(b.dataset.att), 1); renderAttachBar(); });
     });
   }
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#mode-clear")) {
+      artMode = false;
+      renderAttachBar();
+      updateSendButton();
+      goalInput.placeholder = "اسأل منجز";
+    }
+  });
 
   function hasVisionProvider() {
     const s = S.settings();
@@ -675,11 +705,21 @@
 
   function openAttachSheet() {
     openSheet("أضف إلى الرسالة",
+      '<button class="menu-item" id="at-art"><span class="ico">' + ICON.play + "</span>تطبيق أو صفحة — معاينة حية<small>›</small></button>" +
       '<button class="menu-item" id="at-img"><span class="ico">' + ICON.clip + "</span>صورة أو لقطة شاشة</button>" +
       '<button class="menu-item" id="at-file"><span class="ico">' + ICON.note + "</span>ملف أو مستند</button>" +
       '<button class="menu-item" id="at-ex"><span class="ico">' + ICON.info + "</span>أمثلة جاهزة</button>" +
       '<p class="hint" style="margin-top:14px">الصور تُقرأ بالذكاء الاصطناعي، والملفات النصية وPDF وWord يُستخرج نصها على جهازك. ' +
       "ثلاثة مرفقات كحد أقصى.</p>");
+    document.getElementById("at-art").addEventListener("click", () => {
+      closeSheet();
+      artMode = true;
+      renderAttachBar();
+      updateSendButton();
+      goalInput.placeholder = "اكتب ما تريد بناءه…";
+      goalInput.focus();
+      toast("وضع المعاينة: اطلب تطبيقًا أو صفحة");
+    });
     document.getElementById("at-img").addEventListener("click", () => { closeSheet(); pickFiles("image"); });
     document.getElementById("at-file").addEventListener("click", () => { closeSheet(); pickFiles("file"); });
     document.getElementById("at-ex").addEventListener("click", () => { closeSheet(); openExamples(); });
@@ -728,16 +768,24 @@
     return out.join("");
   }
 
-  function answerBody(text) {
+  function answerBody(text, skipPreview) {
     const src = String(text || "");
     if (src.indexOf("```") < 0) return proseHTML(src);
     const out = [];
     const re = /```([a-zA-Z0-9+#._-]*)\n?([\s\S]*?)```/g;
     let last = 0, m;
     while ((m = re.exec(src))) {
+      const lang0 = (m[1] || "").toLowerCase();
+      const code0 = m[2].replace(/\s+$/, "");
+      // لو الصفحة معروضة كمعاينة حية، ما نكرّرهاش كنص طويل في المحادثة
+      if (skipPreview && (lang0 === "html" || lang0 === "htm" || lang0 === "svg" || A.looksHtml(code0))) {
+        if (m.index > last) out.push(proseHTML(src.slice(last, m.index)));
+        last = m.index + m[0].length;
+        continue;
+      }
       if (m.index > last) out.push(proseHTML(src.slice(last, m.index)));
-      const lang = (m[1] || "").toLowerCase();
-      const code = m[2].replace(/\s+$/, "");
+      const lang = lang0;
+      const code = code0;
       out.push('<div class="code-block"><div class="code-head"><span>' + esc(lang || "code") +
         '</span><button class="code-copy" type="button">نسخ</button></div><pre dir="ltr"><code>' +
         esc(code) + "</code></pre></div>");
@@ -755,7 +803,7 @@
     const answerText = run.answer || (streaming ? live.text : "");
     const answerBlock = answerText || streaming
       ? '<div class="answer"><div class="answer-text' + (streaming ? " streaming" : "") + '" id="answer-' + run.id + '">' +
-        answerBody(answerText) + "</div></div>"
+        answerBody(answerText, !!run.artifact) + "</div></div>"
       : "";
     const ocrUsed = (run.attachments || []).some((a) => a.kind === "image" && a.text);
     const meta = !running && (run.totalMs || run.model || ocrUsed)
@@ -767,11 +815,13 @@
       attachmentsHTML(run) +
       '<div class="run-goal">' + esc(run.goal) + "</div>" +
       (steps ? '<div class="steps">' + steps + "</div>" : "") +
-      answerBlock + meta + "</div>";
+      answerBlock + artifactHTML(run) + meta + "</div>";
   }
 
   function thinkingHTML(run) {
-    const label = !(run.plan && run.plan.length) && !run.steps.length
+    const label = run.mode === "artifact"
+      ? "يبني المعاينة…"
+      : !(run.plan && run.plan.length) && !run.steps.length
       ? "يضع الخطة…"
       : (run.steps.length && run.steps[run.steps.length - 1].status === "running" ? "ينفّذ…" : "يكتب الجواب…");
     return '<div class="thinking"><span class="dots"><i></i><i></i><i></i></span><span>' + label +
@@ -803,6 +853,7 @@
       : '<p class="empty">اكتب أول رسالة في هذه المحادثة.</p>';
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
+    hydratePreviews(view);
 
     const lastStream = running ? document.getElementById("answer-" + running.id) : null;
     streamEl = lastStream || null;
@@ -1073,6 +1124,219 @@
     } catch (e) { toast("تعذّر النسخ"); }
   }
 
+
+  /* ---------------- المعاينات الحية (Artifacts) ---------------- */
+
+  // كل معاينة بتتحمّل في iframe معزول. المستند بيتحط من JS مش في HTML
+  // عشان ما نضطرش نهرب الكود كله جوه سمة.
+  function hydratePreviews(root) {
+    if (!root) return;
+    root.querySelectorAll("iframe[data-art-frame]").forEach((fr) => {
+      if (fr.dataset.ready) return;
+      const art = S.getArtifact(fr.dataset.artFrame);
+      if (!art) return;
+      fr.srcdoc = A.docFor(art.code, art.kind);
+      fr.dataset.ready = "1";
+    });
+  }
+
+  function artifactHTML(run) {
+    if (!run || !run.artifact) return "";
+    const art = S.getArtifact(run.artifact);
+    if (!art) return "";
+    return '<div class="art-card" data-art="' + art.id + '">' +
+      '<div class="art-head">' +
+        '<span class="art-ico">' + ICON.play + "</span>" +
+        '<div class="art-title"><b>' + esc(art.title) + "</b><small>معاينة حية · " +
+          (art.kind === "svg" ? "SVG" : "HTML") + "</small></div>" +
+        '<div class="art-seg">' +
+          '<button type="button" class="on" data-art-tab="p">معاينة</button>' +
+          '<button type="button" data-art-tab="c">الكود</button>' +
+        "</div>" +
+      "</div>" +
+      '<div class="art-pane" data-pane="p"><iframe class="art-frame" data-art-frame="' + art.id +
+        '" sandbox="allow-scripts allow-modals" title="' + esc(art.title) + '" loading="lazy"></iframe></div>' +
+      '<div class="art-pane" data-pane="c" hidden><pre class="art-code" dir="ltr"><code>' + esc(art.code) + "</code></pre></div>" +
+      (art.truncated ? '<p class="art-warn">قد يكون الكود ناقصًا. جرّب «إعادة توليد» أو اطلب صفحة أبسط.</p>' : "") +
+      '<div class="art-actions">' +
+        '<button type="button" data-art-full="' + art.id + '">' + ICON.expand + "ملء الشاشة</button>" +
+        '<button type="button" data-art-edit="' + art.id + '">تعديل</button>' +
+        '<button type="button" data-art-dl="' + art.id + '">' + ICON.down + "تنزيل</button>" +
+        '<button type="button" data-art-save="' + art.id + '"' + (art.saved ? ' class="done"' : "") + ">" +
+          (art.saved ? "محفوظة ✓" : ICON.save + "حفظ") + "</button>" +
+      "</div>" +
+      '<p class="art-note">تعمل في صندوق معزول: لا تصل إلى محادثاتك ولا ذاكرتك ولا مفتاحك.</p>' +
+      "</div>";
+  }
+
+  function saveArtifact(id) {
+    const art = S.getArtifact(id);
+    if (!art) return;
+    S.updateArtifact(id, { saved: true });
+    toast("حُفظت في المعاينات");
+    route();
+  }
+
+  /* ----- ملء الشاشة ----- */
+
+  let afState = null;   // { id, tab, draft }
+
+  function ensureArtifactFull() {
+    let el = document.getElementById("art-full");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "art-full";
+    el.className = "art-full";
+    el.hidden = true;
+    el.innerHTML =
+      '<header class="art-full-head">' +
+        '<button type="button" class="round-btn" id="af-close" aria-label="إغلاق">✕</button>' +
+        '<div class="art-full-title" id="af-title"></div>' +
+        '<button type="button" class="round-btn" id="af-menu" aria-label="خيارات">⋯</button>' +
+      "</header>" +
+      '<div class="art-full-bar" id="af-bar"></div>' +
+      '<div class="art-full-body" id="af-body"></div>';
+    document.body.appendChild(el);
+    el.querySelector("#af-close").addEventListener("click", closeArtifactFull);
+    el.querySelector("#af-menu").addEventListener("click", openArtifactMenu);
+    el.addEventListener("click", (e) => {
+      const tab = e.target.closest("[data-af-tab]");
+      if (tab) { afState.tab = tab.dataset.afTab; renderArtifactFull(); return; }
+      const act = e.target.closest("[data-af-act]");
+      if (!act) return;
+      const act2 = act.dataset.afAct;
+      if (act2 === "reload") { afState.draft = null; afState.tab = "p"; renderArtifactFull(); }
+      if (act2 === "dl") { const art = S.getArtifact(afState.id); if (art) A.download(afState.draft != null ? Object.assign({}, art, { code: afState.draft }) : art); }
+      if (act2 === "save") saveArtifact(afState.id);
+      if (act2 === "apply") {
+        const ta = document.getElementById("af-editor");
+        if (ta) { afState.draft = ta.value; afState.tab = "p"; renderArtifactFull(); }
+      }
+      if (act2 === "keep") {
+        const ta = document.getElementById("af-editor");
+        if (ta && ta.value.trim()) {
+          S.updateArtifact(afState.id, { code: ta.value, truncated: false });
+          afState.draft = null;
+          toast("حُفظ التعديل");
+          renderArtifactFull();
+        }
+      }
+      if (act2 === "revert") {
+        const art = S.getArtifact(afState.id);
+        if (art) { S.updateArtifact(afState.id, { code: art.originalCode || art.code }); }
+      }
+    });
+    return el;
+  }
+
+  function openArtifactFull(id, tab) {
+    const art = S.getArtifact(id);
+    if (!art) { toast("المعاينة غير موجودة"); return; }
+    const el = ensureArtifactFull();
+    afState = { id: id, tab: tab || "p", draft: null };
+    el.hidden = false;
+    document.body.style.overflow = "hidden";
+    renderArtifactFull();
+  }
+
+  function closeArtifactFull() {
+    const el = document.getElementById("art-full");
+    if (el) el.hidden = true;
+    document.body.style.overflow = "";
+    afState = null;
+    route();
+  }
+
+  function renderArtifactFull() {
+    const el = ensureArtifactFull();
+    const art = S.getArtifact(afState.id);
+    if (!art) { closeArtifactFull(); return; }
+    el.querySelector("#af-title").innerHTML = "<b>" + esc(art.title) + "</b><span>" +
+      (afState.draft != null ? "نسخة معدّلة · " : "") + (art.kind === "svg" ? "SVG" : "HTML") + "</span>";
+    el.querySelector("#af-bar").innerHTML =
+      '<div class="art-seg art-seg-lg">' +
+        '<button type="button" data-af-tab="p" class="' + (afState.tab === "p" ? "on" : "") + '">معاينة</button>' +
+        '<button type="button" data-af-tab="c" class="' + (afState.tab === "c" ? "on" : "") + '">الكود</button>' +
+        '<button type="button" data-af-tab="e" class="' + (afState.tab === "e" ? "on" : "") + '">تعديل</button>' +
+      "</div>" +
+      '<div class="art-tools">' +
+        '<button type="button" data-af-act="reload" aria-label="إعادة تشغيل">' + ICON.refresh + "</button>" +
+        '<button type="button" data-af-act="dl" aria-label="تنزيل">' + ICON.down + "</button>" +
+        '<button type="button" data-af-act="save" aria-label="حفظ">' + ICON.save + "</button>" +
+      "</div>";
+
+    const body = el.querySelector("#af-body");
+    const code = afState.draft != null ? afState.draft : art.code;
+    if (afState.tab === "p") {
+      body.innerHTML = '<iframe class="art-full-frame" sandbox="allow-scripts allow-modals" title="' + esc(art.title) + '"></iframe>';
+      const fr = body.querySelector("iframe");
+      fr.srcdoc = A.docFor(code, art.kind);
+    } else if (afState.tab === "c") {
+      body.innerHTML = '<pre class="art-code art-code-full" dir="ltr"><code>' + esc(code) + "</code></pre>";
+    } else {
+      body.innerHTML = '<textarea id="af-editor" class="art-editor" dir="ltr" spellcheck="false">' + esc(code) + "</textarea>" +
+        '<div class="art-edit-actions">' +
+          '<button type="button" class="btn-wide" data-af-act="apply">شغّل التعديل</button>' +
+          '<button type="button" class="btn-check" data-af-act="keep">احفظ التعديل</button>' +
+        "</div>";
+    }
+  }
+
+  function openArtifactMenu() {
+    const art = S.getArtifact(afState && afState.id);
+    if (!art) return;
+    openSheet("المعاينة",
+      '<button class="menu-item" id="af-save"><span class="ico">' + ICON.save + "</span>" +
+        (art.saved ? "محفوظة في المعاينات" : "احفظها في المعاينات") + "</button>" +
+      '<button class="menu-item" id="af-dl"><span class="ico">' + ICON.down + "</span>تنزيل الملف</button>" +
+      '<button class="menu-item" id="af-copy"><span class="ico">' + ICON.note + "</span>نسخ الكود</button>" +
+      '<button class="menu-item" id="af-open-chat"><span class="ico">' + ICON.chat + "</span>اذهب إلى المحادثة</button>" +
+      '<button class="menu-item" id="af-del" style="color:var(--danger)"><span class="ico">' + ICON.trash + "</span>حذف المعاينة</button>");
+    const close = () => { closeSheet(); };
+    document.getElementById("af-save").addEventListener("click", () => { saveArtifact(art.id); close(); renderArtifactFull(); });
+    document.getElementById("af-dl").addEventListener("click", () => { A.download(art); close(); });
+    document.getElementById("af-copy").addEventListener("click", () => { copyText(art.code); close(); });
+    document.getElementById("af-open-chat").addEventListener("click", () => {
+      close();
+      const chatId = art.chatId;
+      closeArtifactFull();
+      if (chatId) location.hash = "#/c/" + chatId;
+    });
+    document.getElementById("af-del").addEventListener("click", () => {
+      if (!confirm("حذف هذه المعاينة؟")) return;
+      S.deleteArtifact(art.id);
+      close();
+      closeArtifactFull();
+      toast("حُذفت");
+    });
+  }
+
+  /* ----- شاشة المعاينات ----- */
+
+  function renderArtifacts() {
+    composer.hidden = true;
+    const list = S.artifacts();
+    const saved = list.filter((a) => a.saved);
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
+      '<div class="title"><b>المعاينات</b><span>' + list.length + " معاينة · " + saved.length + " محفوظة</span></div>" +
+      '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
+
+    view.innerHTML = list.length
+      ? '<div class="art-grid">' + list.map((a) =>
+          '<div class="art-row" data-art-open="' + a.id + '">' +
+            '<div class="art-thumb"><iframe data-art-frame="' + a.id + '" sandbox="allow-scripts" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>' +
+            '<div class="art-row-txt"><b>' + esc(a.title) + "</b><small>" +
+              (a.saved ? "محفوظة · " : "") + (a.kind === "svg" ? "SVG" : "HTML") + " · " + esc(fmtTime(a.at)) + "</small></div>" +
+            '<button type="button" class="art-row-btn" data-art-dl="' + a.id + '" aria-label="تنزيل">' + ICON.down + "</button>" +
+            '<button type="button" class="art-row-btn danger" data-art-del="' + a.id + '" aria-label="حذف">' + ICON.trash + "</button>" +
+          "</div>").join("") + "</div>"
+      : '<p class="empty">لا معاينات بعد.<br>اطلب من منجز تطبيقًا أو صفحة، وستظهر هنا تعمل مباشرة.</p>';
+
+    document.getElementById("menu-btn").addEventListener("click", openMenu);
+    hydratePreviews(view);
+  }
+
   /* ---------------- الذاكرة ---------------- */
 
   function openMemory() {
@@ -1231,15 +1495,52 @@
     }
     if (hash.startsWith("#/chats") || hash.startsWith("#/runs")) { renderChats(); return; }
     if (hash.startsWith("#/code")) { renderCode(); return; }
+    if (hash.startsWith("#/artifacts")) { renderArtifacts(); return; }
     renderHome();
   }
 
   view.addEventListener("click", (e) => {
-    const btn = e.target.closest(".code-copy");
-    if (!btn) return;
-    const block = btn.closest(".code-block");
-    const code = block && block.querySelector("code");
-    if (code) copyText(code.textContent);
+    const copy = e.target.closest(".code-copy");
+    if (copy) {
+      const block = copy.closest(".code-block");
+      const code = block && block.querySelector("code");
+      if (code) copyText(code.textContent);
+      return;
+    }
+
+    // المعاينات: تبويب معاينة/كود داخل الكارت
+    const tab = e.target.closest("[data-art-tab]");
+    if (tab) {
+      const card = tab.closest(".art-card");
+      card.querySelectorAll("[data-art-tab]").forEach((b) => b.classList.toggle("on", b === tab));
+      card.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== tab.dataset.artTab; });
+      return;
+    }
+
+    const dl = e.target.closest("[data-art-dl]");
+    if (dl) {
+      const art = S.getArtifact(dl.dataset.artDl);
+      if (art) A.download(art);
+      return;
+    }
+    const del = e.target.closest("[data-art-del]");
+    if (del) {
+      const art = S.getArtifact(del.dataset.artDel);
+      if (art && confirm("حذف «" + art.title + "»؟")) {
+        S.deleteArtifact(art.id);
+        renderArtifacts();
+        toast("حُذفت");
+      }
+      return;
+    }
+    const save = e.target.closest("[data-art-save]");
+    if (save) { saveArtifact(save.dataset.artSave); return; }
+    const full = e.target.closest("[data-art-full]");
+    if (full) { openArtifactFull(full.dataset.artFull, "p"); return; }
+    const edit = e.target.closest("[data-art-edit]");
+    if (edit) { openArtifactFull(edit.dataset.artEdit, "e"); return; }
+    const open = e.target.closest("[data-art-open]");
+    if (open) { openArtifactFull(open.dataset.artOpen, "p"); return; }
   });
 
   window.addEventListener("hashchange", route);
@@ -1265,6 +1566,8 @@
     addFiles: (files) => addFiles(files),
     openAttachSheet: openAttachSheet,
     renderCode: renderCode,
+    openArtifact: openArtifactFull,
+    artifacts: renderArtifacts,
     sendCode: sendCode,
     send: (text) => { goalInput.value = text; const m = (location.hash || "").match(/^#\/c\/(.+)$/); sendMessage(m ? m[1] : null); },
     store: S

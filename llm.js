@@ -83,6 +83,17 @@
     "5) لو كان الكود ناقصًا فاطلب الجزء الناقص في سطر واحد."
   ].join("\n");
 
+  const ARTIFACT_SYS = [
+    "أنت «منجز» في وضع المعاينة الحية: تبني صفحة ويب واحدة كاملة تعمل فورًا في المتصفح.",
+    "قواعد:",
+    "1) أعد ملف HTML واحدًا كاملًا داخل ```html ... ``` فقط: يبدأ بـ <!doctype html> وينتهي بـ </html>.",
+    "2) ضع CSS و JS داخل الملف نفسه؛ لا ملفات خارجية إلا مكتبة معروفة عبر CDN عند الضرورة القصوى.",
+    "3) الواجهة عربية (dir=\"rtl\") وتصميم حديث ومتجاوب مع شاشة الموبايل، وكل النصوص المرئية بالفصحى.",
+    "4) اجعلها تعمل بلا أخطاء: لا صور بروابط مكسورة، ولا مكتبات غير محمّلة، وكل المعرّفات معرّفة.",
+    "5) اكتب سطرًا واحدًا قصيرًا قبل الكود يصف ما بنيته، ثم الكود، ولا شيء بعده.",
+    "6) اجعل الحجم معقولًا (أقل من 900 سطر) حتى يكتمل الملف."
+  ].join("\n");
+
   const ADAPT_SYS = [
     "أنت «منجز». فشلت خطوة في الخطة. اختر أداة واحدة تُكمل الهدف، أو finish إن لم يكن هناك فائدة.",
     "الأدوات: calc{expression} js{code} search{query} fetch{url} notes{action,text} clock{} finish{answer}"
@@ -746,6 +757,45 @@
     throw new Error("code_failed");
   }
 
+  /** جواب في وضع المعاينة الحية: صفحة HTML كاملة */
+  async function artifactAnswer(state, ctrl, onDelta, onReset) {
+    const chain = [];
+    const custom = customProvider();
+    if (custom) chain.push({ url: custom.url, key: custom.key, model: custom.model, maxTokens: 4500 });
+    chain.push({ url: KILO, model: "openrouter/free", noReason: true, maxTokens: 3500 });
+    chain.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", noReason: true, maxTokens: 3500 });
+    chain.push({ url: KILO, model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", maxTokens: 3500 });
+
+    const mem = (state.memory || []).slice(0, 8);
+    const user = "الطلب: " + String(state.goal || "").slice(0, 1200) +
+      (mem.length ? "\n\nما تعرفه عن المستخدم:\n- " + mem.join("\n- ") : "") +
+      (state.note ? "\n\nملاحظات: " + String(state.note).slice(0, 600) : "");
+    const messages = [{ role: "system", content: ARTIFACT_SYS }, { role: "user", content: user }];
+
+    let best = "";
+    for (const p of chain) {
+      if (ctrl && ctrl.stopped) throw new Error("stopped");
+      try {
+        const body = { model: p.model, messages: messages, max_tokens: p.maxTokens, temperature: 0.35 };
+        const text = await streamText(p.url, body, p.key, ctrl && ctrl.signal,
+          (chunk, full) => { if (onDelta) onDelta(chunk, full); },
+          p.noReason ? { reasoning: { enabled: false } } : null);
+        if (!text) continue;
+        const A = window.MunjizArt;
+        const found = A && A.extract(text);
+        const complete = found && !A.isTruncated(found.code, found.kind);
+        if (complete) return { text: text, model: p.model };
+        if (!best) best = text;
+        if (onReset) onReset();
+      } catch (e) {
+        if (String(e && e.message) === "stopped") throw e;
+        if (p.key && isKeyOrModelError(e)) throw providerError(e, p.model);
+      }
+    }
+    if (best) return { text: best, model: "fallback" };
+    throw new Error("artifact_failed");
+  }
+
   /** يستخرج حقائق ثابتة عن المستخدم بعد كل جواب — بيشتغل في الخلفية */
   async function extractMemory(goal, answer, known) {
     const chain = [];
@@ -795,6 +845,7 @@
     answer: answer,
     answerWithAttachments: answerWithAttachments,
     codeAnswer: codeAnswer,
+    artifactAnswer: artifactAnswer,
     checkArabic: checkArabic,
     verify: verify,
     listModels: listModels,

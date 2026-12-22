@@ -6,7 +6,7 @@
    نداءات الموديل والبحث بتروح للشبكة عادي — مفيش تخزين ليها.
    ============================================================ */
 
-const VERSION = "munjiz-v12";
+const VERSION = "munjiz-v13";
 const SHELL = [
   "./",
   "index.html",
@@ -15,6 +15,7 @@ const SHELL = [
   "tools.js",
   "llm.js",
   "agent.js",
+  "artifacts.js",
   "app.js",
   "manifest.webmanifest",
   "icon.svg",

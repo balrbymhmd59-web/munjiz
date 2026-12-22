@@ -378,3 +378,147 @@ input, textarea, select { font-family: inherit; }
   font-family: var(--mono); font-size: .88em; padding: 1px 6px; border-radius: 6px;
   background: var(--bg-soft); border: 1px solid var(--line); direction: ltr; display: inline-block;
 }
+
+/* ============================================================
+   المعاينات الحية (Artifacts)
+   ============================================================ */
+
+.art-card {
+  margin: 16px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--bg-soft);
+}
+.art-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.art-ico {
+  width: 26px; height: 26px; flex: 0 0 26px;
+  display: grid; place-items: center;
+  border-radius: 8px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.art-ico svg { width: 15px; height: 15px; }
+.art-title { flex: 1; min-width: 0; }
+.art-title b {
+  display: block; font-size: 13px; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.art-title small { display: block; color: var(--dim); font-size: 10.5px; font-weight: 600; margin-top: 1px; }
+
+.art-seg {
+  display: flex; gap: 2px; padding: 2px;
+  background: var(--card); border-radius: 999px; flex: 0 0 auto;
+}
+.art-seg button {
+  font-size: 11px; font-weight: 700; color: var(--muted);
+  padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+}
+.art-seg button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.art-seg-lg button { font-size: 12.5px; padding: 7px 16px; }
+
+.art-pane { background: #fff; }
+.art-frame {
+  display: block; width: 100%; height: 280px; border: 0; background: #fff;
+}
+.art-code {
+  margin: 0; padding: 12px; max-height: 280px; overflow: auto;
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.7;
+  color: var(--text); background: var(--bg-soft); white-space: pre;
+}
+.art-warn {
+  margin: 0; padding: 8px 12px; font-size: 11.5px; font-weight: 600;
+  color: var(--accent-2); background: var(--bg); border-top: 1px solid var(--line);
+}
+.art-actions {
+  display: flex; gap: 6px; padding: 10px 12px;
+  border-top: 1px solid var(--line); background: var(--bg);
+  overflow-x: auto;
+}
+.art-actions button {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11.5px; font-weight: 700; color: var(--muted);
+  padding: 7px 11px; border-radius: 999px; background: var(--card);
+  white-space: nowrap;
+}
+.art-actions button svg { width: 14px; height: 14px; }
+.art-actions button.done { color: var(--ok); background: rgba(18,137,106,.1); }
+.art-note {
+  margin: 0; padding: 0 12px 10px; font-size: 10.5px; font-weight: 500;
+  color: var(--dim); background: var(--bg); line-height: 1.6;
+}
+
+/* ملء الشاشة */
+.art-full {
+  position: fixed; inset: 0; z-index: 80;
+  background: var(--bg); color: var(--text);
+  display: flex; flex-direction: column;
+}
+.art-full[hidden] { display: none; }
+.art-full-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.art-full-title { flex: 1; min-width: 0; }
+.art-full-title b { display: block; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.art-full-title span { display: block; font-size: 10.5px; color: var(--dim); font-weight: 600; }
+.art-full-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px; border-bottom: 1px solid var(--line);
+}
+.art-tools { display: flex; gap: 6px; margin-inline-start: auto; }
+.art-tools button {
+  width: 34px; height: 34px; border-radius: 10px;
+  display: grid; place-items: center; background: var(--card); color: var(--muted);
+}
+.art-tools svg { width: 17px; height: 17px; }
+.art-full-body { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; }
+.art-full-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+.art-code-full { flex: 1; max-height: none; height: 100%; border-radius: 0; }
+.art-editor {
+  flex: 1; width: 100%; border: 0; padding: 14px; resize: none;
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.75;
+  background: var(--bg-soft); color: var(--text);
+}
+.art-edit-actions {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line); background: var(--bg);
+}
+
+/* شاشة المعاينات */
+.art-grid { display: flex; flex-direction: column; gap: 10px; padding-bottom: 24px; }
+.art-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--bg-soft); cursor: pointer;
+}
+.art-thumb {
+  width: 64px; height: 64px; flex: 0 0 64px;
+  border-radius: 10px; overflow: hidden; background: #fff;
+  border: 1px solid var(--line); position: relative;
+}
+.art-thumb iframe {
+  width: 240px; height: 240px; border: 0;
+  transform: scale(.2667); transform-origin: top left;
+  pointer-events: none;
+}
+.art-row-txt { flex: 1; min-width: 0; }
+.art-row-txt b { display: block; font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.art-row-txt small { display: block; font-size: 10.5px; color: var(--dim); font-weight: 600; margin-top: 2px; }
+.art-row-btn {
+  width: 32px; height: 32px; flex: 0 0 32px; border-radius: 9px;
+  display: grid; place-items: center; color: var(--muted); background: var(--bg);
+}
+.art-row-btn.danger { color: var(--danger); }
+.art-row-btn svg { width: 15px; height: 15px; }
+
+/* شريحة وضع المعاينة فوق الكبسولة */
+.att-chip.mode-chip { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.att-chip.mode-chip span { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+.att-chip.mode-chip svg { width: 13px; height: 13px; }
