@@ -1,5 +1,5 @@
 /* ============================================================
-   منجز — الواجهة (نسخة نظيفة، بالفصحى)
+   Aeon — الواجهة (نسخة نظيفة، بالفصحى)
    ------------------------------------------------------------
    الرئيسية: ترحيب في النص، وكبسولة إدخال واحدة في الأسفل
    (ميك + خانة + زر). القائمة في الهيدر فيها كل الحاجات الثانوية.
@@ -96,7 +96,7 @@
     window.addEventListener("appinstalled", () => {
       installed = true;
       installPrompt = null;
-      toast("تم تثبيت منجز");
+      toast("تم تثبيت Aeon");
     });
   }
 
@@ -124,20 +124,20 @@
     openSheet("تثبيت التطبيق",
       (ios
         ? '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0 0 14px">' +
-          "لتثبيت منجز على الآيفون من متصفح سفاري:" +
+          "لتثبيت Aeon على الآيفون من متصفح سفاري:" +
           "<br>1) اضغط زر المشاركة في أسفل الشاشة (المربّع الذي يخرج منه سهم)." +
           "<br>2) اختر «إضافة إلى الشاشة الرئيسية»." +
           "<br>3) اضغط «إضافة» في أعلى الشاشة." +
-          "<br><br>بعدها يفتح منجز كتطبيق مستقل، بلا شريط عنوان." +
+          "<br><br>بعدها يفتح Aeon كتطبيق مستقل، بلا شريط عنوان." +
           "</p>"
         : '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0 0 14px">' +
-          "لتثبيت منجز على أندرويد من متصفح كروم:" +
+          "لتثبيت Aeon على أندرويد من متصفح كروم:" +
           "<br>1) اضغط قائمة النقاط الثلاث في أعلى المتصفح." +
           "<br>2) اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»." +
           "<br>3) أكّد التثبيت." +
-          "<br><br>بعدها يفتح منجز كتطبيق مستقل، بلا شريط عنوان." +
+          "<br><br>بعدها يفتح Aeon كتطبيق مستقل، بلا شريط عنوان." +
           "</p>") +
-      (isStandalone() ? '<p class="hint">منجز مفتوح الآن كتطبيق مثبَّت.</p>' : ""));
+      (isStandalone() ? '<p class="hint">Aeon مفتوح الآن كتطبيق مثبَّت.</p>' : ""));
   }
 
   /* ---------------- أيقونات ---------------- */
@@ -202,7 +202,7 @@
         : "") +
       '<button class="menu-item" id="m-account"><span class="ico">' + ICON.user + "</span>الحساب<small>" +
         esc(accountLabel()) + "</small></button>" +
-      '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة منجز<small>" + stats.memory + "</small></button>" +
+      '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة Aeon<small>" + stats.memory + "</small></button>" +
       '<button class="menu-item" id="m-theme"><span class="ico">' + ICON.theme + "</span>المظهر" +
       "<small>" + (dark ? "غامق" : "فاتح") + "</small></button>" +
       '<button class="menu-item" id="m-settings"><span class="ico">' + ICON.gear + "</span>الإعدادات</button>" +
@@ -212,7 +212,7 @@
       (showInstallItem()
         ? '<button class="menu-item" id="m-install"><span class="ico">' + ICON.install + "</span>ثبّت التطبيق<small>›</small></button>"
         : "") +
-      '<button class="menu-item" id="m-about"><span class="ico">' + ICON.info + "</span>عن منجز</button>");
+      '<button class="menu-item" id="m-about"><span class="ico">' + ICON.info + "</span>عن Aeon</button>");
 
     const inst = document.getElementById("m-install");
     if (inst) inst.addEventListener("click", doInstall);
@@ -325,9 +325,9 @@
 
   function openAbout() {
     const st = S.stats();
-    openSheet("عن منجز",
+    openSheet("عن Aeon",
       '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0">' +
-      "منجز وكيل ذكي يعمل داخل المتصفح: يضع خطة، وينفّذها بأدوات حقيقية (حساب، بحث، قراءة صفحات، برمجة، ملاحظات)، ويعرض كل خطوة أثناء تنفيذها." +
+      "Aeon وكيل ذكي يعمل داخل المتصفح: يضع خطة، وينفّذها بأدوات حقيقية (حساب، بحث، قراءة صفحات، برمجة، ملاحظات)، ويعرض كل خطوة أثناء تنفيذها." +
       "<br><br>المحادثات والذاكرة محفوظة على جهازك وحده: لا خادم ولا حساب، ولا شيء يُرسل إلى أحد غير النموذج الذي يكتب الجواب." +
       "<br><br>لأن البيانات على جهازك، فمسح بيانات المتصفح يمسحها. خُذ نسخة احتياطية من القائمة متى شئت." +
       "<br><br>" + st.chats + " محادثة · " + st.memory + " حقيقة في الذاكرة · الإصدار 3.0</p>");
@@ -365,12 +365,12 @@
         '<div class="offline-mark">' + ICON.offline + "</div>" +
         '<p class="ask">لا يوجد اتصال بالإنترنت</p>' +
         '<p class="hi" style="margin-top:10px;font-size:15px;line-height:1.9">يمكنك فتح تشغيلاتك السابقة، أما بدء محادثة جديدة فيحتاج اتصالًا.</p>' +
-        '<a class="btn-ghost" href="#/chats" style="margin-top:18px;padding:12px 22px;border-radius:999px;background:var(--bg-soft);font-weight:700;font-size:14px">المحادثات</a>' +
+        '<a class="btn-ghost" href="#/chats" style="margin-top:18px;padding:12px 22px;border-radius:999px;background:var(--bg-soft);font-weight:600;font-size:14px">المحادثات</a>' +
         "</section>";
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
     updateSendButton();
-    if (!goalInput.value) goalInput.placeholder = "اسأل منجز";
+    if (!goalInput.value) goalInput.placeholder = "اسأل Aeon";
   }
 
   function updateSendButton() {
@@ -444,7 +444,7 @@
 
     let chat = chatId ? S.getChat(chatId) : null;
     if (chat && S.chatRuns(chat.id).some((r) => r.status === "running")) {
-      toast("منجز يعمل على رسالة سابقة في هذه المحادثة");
+      toast("Aeon يعمل على رسالة سابقة في هذه المحادثة");
       return;
     }
     if (!chat) chat = S.newChat();
@@ -531,7 +531,7 @@
       artMode = false;
       renderAttachBar();
       updateSendButton();
-      goalInput.placeholder = "اسأل منجز";
+      goalInput.placeholder = "اسأل Aeon";
     }
   });
 
@@ -860,7 +860,7 @@
     const chat = S.getChat(chatId);
     composer.hidden = false;
     if (!chat) {
-      topbar.innerHTML = '<div class="title"><b>منجز</b></div>';
+      topbar.innerHTML = '<div class="title"><b>Aeon</b></div>';
       view.innerHTML = '<p class="empty">هذه المحادثة غير موجودة.</p>';
       return;
     }
@@ -1011,10 +1011,10 @@
         "</select></div>" +
         '<div class="field"><label>الكود</label>' +
         '<textarea id="code-input" class="code-input" dir="ltr" spellcheck="false" placeholder="ألصق الكود هنا…">' + esc(codeDraft.code) + "</textarea></div>" +
-        '<div class="field"><label>ماذا تريد من منجز؟</label>' +
+        '<div class="field"><label>ماذا تريد من Aeon؟</label>' +
         '<input id="code-q" value="' + esc(codeDraft.question) + '"></div>' +
         '<div class="code-chips">' + CODE_QUICK.map((q) => '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>").join("") + "</div>" +
-        '<button class="btn-wide" id="code-send" style="margin-top:14px">أرسل إلى منجز</button>' +
+        '<button class="btn-wide" id="code-send" style="margin-top:14px">أرسل إلى Aeon</button>' +
         '<button class="btn-check" id="code-save" style="margin-top:10px">احفظ كمقتطف</button>' +
         '<p class="hint" style="margin-top:12px">وضع البرمجة يجاوب مباشرة بلا أدوات: كود كامل داخل صندوق نسخ، وشرح قصير تحته.</p>';
 
@@ -1357,7 +1357,7 @@
             '<button type="button" class="art-row-btn" data-art-dl="' + a.id + '" aria-label="تنزيل">' + ICON.down + "</button>" +
             '<button type="button" class="art-row-btn danger" data-art-del="' + a.id + '" aria-label="حذف">' + ICON.trash + "</button>" +
           "</div>").join("") + "</div>"
-      : '<p class="empty">لا معاينات بعد.<br>اطلب من منجز تطبيقًا أو صفحة، وستظهر هنا تعمل مباشرة.</p>';
+      : '<p class="empty">لا معاينات بعد.<br>اطلب من Aeon تطبيقًا أو صفحة، وستظهر هنا تعمل مباشرة.</p>';
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
     hydratePreviews(view);
@@ -1487,7 +1487,7 @@
       view.innerHTML =
         '<section class="gate">' +
           '<div class="gate-brand">' + ICON.cloud + "</div>" +
-          '<h1 class="gate-name">منجز</h1>' +
+          '<h1 class="gate-name">Aeon</h1>' +
           '<p class="gate-sub">جارٍ الفتح…</p>' +
         "</section>";
       return;
@@ -1499,7 +1499,7 @@
     view.innerHTML =
       '<section class="gate">' +
         '<div class="gate-brand">' + ICON.cloud + "</div>" +
-        '<h1 class="gate-name">منجز</h1>' +
+        '<h1 class="gate-name">Aeon</h1>' +
         '<p class="gate-sub">' + (off
           ? "محتاج اتصال بالإنترنت عشان تسجّل الدخول."
           : "سجّل الدخول الأول — التطبيق مايفتحش غير بحساب.") + "</p>" +
@@ -1553,7 +1553,7 @@
 
     view.innerHTML = body +
       '<p class="acc-note">' + ICON.cloud +
-        "<span>محادثاتك محفوظة في حسابك على جوجل (Firestore) وتتزامن بين أجهزتك. نسخة محلية تفضل على الجهاز فيشتغل منجز بلا إنترنت، " +
+        "<span>محادثاتك محفوظة في حسابك على جوجل (Firestore) وتتزامن بين أجهزتك. نسخة محلية تفضل على الجهاز فيشتغل Aeon بلا إنترنت، " +
         "و«نسخة احتياطية» في القائمة تنزّل كل شيء في ملف. مفتاح النموذج لا يُرفع إلى السحابة — يبقى على هذا الجهاز وحده.</span></p>" +
       (others.length
         ? '<div class="acc-others"><h4>حسابات دخلت من هذا الجهاز</h4>' +
@@ -1822,9 +1822,9 @@
 
   function openMemory() {
     const mem = S.memory();
-    openSheet("ذاكرة منجز",
+    openSheet("ذاكرة Aeon",
       '<p class="hint" style="margin:0 0 12px">' +
-      "حقائق ثابتة عنك يستخدمها منجز في كل محادثة. يحفظها هو تلقائيًا، ويمكنك الإضافة أو الحذف." +
+      "حقائق ثابتة عنك يستخدمها Aeon في كل محادثة. يحفظها هو تلقائيًا، ويمكنك الإضافة أو الحذف." +
       "</p>" +
       '<div class="field" style="margin-bottom:12px"><input id="mem-new" placeholder="أضف ما تريد أن يتذكره (مثال: أحبّ الفصحى)" style="width:100%"></div>' +
       '<button class="btn-check" id="mem-add" style="margin-bottom:16px">أضف إلى الذاكرة</button>' +
@@ -1833,7 +1833,7 @@
             '<div class="mem-item"><span>' + esc(m.text) + "</span>" +
             '<button data-mem="' + m.id + '" aria-label="حذف">✕</button></div>').join("") +
           '<button class="menu-item" id="mem-clear" style="color:var(--danger);margin-top:8px">امسح الذاكرة كلها</button>'
-        : '<p class="empty">الذاكرة فارغة الآن.<br>ستمتلئ وحدها مع استخدامك منجز.</p>'));
+        : '<p class="empty">الذاكرة فارغة الآن.<br>ستمتلئ وحدها مع استخدامك Aeon.</p>'));
 
     document.getElementById("mem-add").addEventListener("click", () => {
       const inp = document.getElementById("mem-new");
@@ -1875,7 +1875,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "munjiz-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.download = "aeon-backup-" + new Date().toISOString().slice(0, 10) + ".json";
         document.body.appendChild(a);
         a.click();
         a.remove();

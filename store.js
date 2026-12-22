@@ -1,5 +1,5 @@
 /* ============================================================
-   منجز — التخزين المحلي (نسخة 2: محادثات + ذاكرة)
+   Aeon — التخزين المحلي (نسخة 2: محادثات + ذاكرة)
    ------------------------------------------------------------
    كل حاجة بتتحفظ في متصفح المستخدم (localStorage):
      • الإعدادات
@@ -468,7 +468,7 @@
       const settings = Object.assign({}, state.settings);
       delete settings.apiKey;
       return {
-        app: "munjiz",
+        app: "aeon",
         version: 2,
         account: (function () {
           const reg = loadRegistry();

@@ -1,15 +1,16 @@
 /* ============================================================
-   منجز — Service Worker
+   Aeon — Service Worker
    ------------------------------------------------------------
    بيخزّن «قشرة التطبيق» (الصفحة والسكربتات والأيقونات) عشان
    التطبيق يفتح فورًا ويفتح كمان من غير إنترنت.
    نداءات الموديل والبحث بتروح للشبكة عادي — مفيش تخزين ليها.
    ============================================================ */
 
-const VERSION = "munjiz-v22";
+const VERSION = "aeon-v23";
 const SHELL = [
   "./",
   "index.html",
+  "fonts.css",
   "styles.css",
   "store.js",
   "firebase.js",
@@ -24,7 +25,16 @@ const SHELL = [
   "icon-512.png",
   "icon-maskable-512.png",
   "apple-touch-icon.png",
-  "favicon-32.png"
+  "favicon-32.png",
+  "fonts/ibm-plex-sans-arabic-arabic-400.woff2",
+  "fonts/ibm-plex-sans-arabic-arabic-500.woff2",
+  "fonts/ibm-plex-sans-arabic-arabic-600.woff2",
+  "fonts/ibm-plex-sans-arabic-latin-400.woff2",
+  "fonts/ibm-plex-sans-arabic-latin-500.woff2",
+  "fonts/ibm-plex-sans-arabic-latin-600.woff2",
+  "fonts/ibm-plex-sans-arabic-latin-ext-400.woff2",
+  "fonts/ibm-plex-sans-arabic-latin-ext-500.woff2",
+  "fonts/ibm-plex-sans-arabic-latin-ext-600.woff2"
 ];
 
 // تثبيت: نحمّل القشرة كلها

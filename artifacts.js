@@ -1,7 +1,7 @@
 /* ============================================================
-   منجز — المعاينات الحية (Artifacts)
+   Aeon — المعاينات الحية (Artifacts)
    ------------------------------------------------------------
-   بيحوّل أي كود HTML أو SVG يجي في جواب منجز إلى معاينة حية
+   بيحوّل أي كود HTML أو SVG يجي في جواب Aeon إلى معاينة حية
    جنب المحادثة: تبويب «معاينة» وتبويب «الكود»، ملء الشاشة،
    تعديل وإعادة تشغيل، تنزيل، وحفظ في «المعاينات».
 
@@ -55,7 +55,7 @@
   /* ---------------- تجهيز المستند للمعاينة ---------------- */
 
   const FRAGMENT_CSS =
-    "html,body{margin:0;padding:0}body{font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;" +
+    "html,body{margin:0;padding:0}body{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;" +
     "background:#fff;color:#111214;padding:16px;line-height:1.7;-webkit-text-size-adjust:100%}" +
     "img{max-width:100%;height:auto}button,input,select,textarea{font-family:inherit}";
 
@@ -116,7 +116,7 @@
 
   function download(artifact) {
     if (!artifact) return;
-    const name = (String(artifact.title || "munjiz-preview").replace(/[\\/:*?"<>|]+/g, "-").trim().slice(0, 50) || "munjiz-preview") +
+    const name = (String(artifact.title || "aeon-preview").replace(/[\\/:*?"<>|]+/g, "-").trim().slice(0, 50) || "aeon-preview") +
       (artifact.kind === "svg" ? ".svg" : ".html");
     const blob = new Blob([docFor(artifact.code, artifact.kind)], { type: artifact.kind === "svg" ? "image/svg+xml" : "text/html" });
     const url = URL.createObjectURL(blob);
