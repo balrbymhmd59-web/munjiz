@@ -411,7 +411,7 @@
         function: {
           name: "js",
           description:
-            "تشغيل كود JavaScript قصير في بيئة معزولة (Web Worker) مع مهلة ثلاث ثوانٍ. مناسبة لمعالجة نصوص وأرقام وترتيب بيانات. اكتب تعبير واحد أو كود فيه return.",
+            "تشغيل كود JavaScript قصير في بيئة معزولة (Web Worker) مع مهلة ثلاث ثوانٍ. مناسبة لمعالجة نصوص وأرقام وترتيب بيانات. اكتب تعبيرًا واحدًا أو كودًا يحتوي return.",
           parameters: {
             type: "object",
             properties: {
@@ -543,7 +543,7 @@
       parameters: {
         type: "object",
         properties: {
-          thought: { type: "string", description: "سطر واحد بالعربي بيشرح نظرتك للهدف" },
+          thought: { type: "string", description: "سطر واحد بالعربية يشرح نظرتك للهدف" },
           steps: {
             type: "array",
             description: "خطوات التنفيذ بالترتيب",
