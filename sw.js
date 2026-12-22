@@ -107,7 +107,7 @@ self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = {}; }
   const title = d.title || "Aeon";
-  const body = d.body || "خلص الرد";
+  const body = d.body || "اكتمل رد Aeon";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: body,

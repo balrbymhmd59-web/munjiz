@@ -263,6 +263,33 @@ async function runOne(job) {
 
 /* ---------------- إشعار الرد (Web Push) ---------------- */
 
+/* وجهة الإشعار بيانات غير موثوقة جاية من العميل: بنسمح بس لخدمات
+   Web Push المعروفة عبر HTTPS، وبنرفض أي مضيف تاني (ومفيش متابعة
+   لتحويلات: web-push بيبعت POST مباشر للوجهة اللي اتفحصت هنا). */
+const PUSH_HOSTS = [
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "push.services.mozilla.com",
+  ".notify.windows.com",
+  "web.push.apple.com",
+  "push.apple.com"
+];
+
+function safePushEndpoint(sub) {
+  try {
+    if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return false;
+    const u = new URL(String(sub.endpoint));
+    if (u.protocol !== "https:") return false;
+    const h = u.hostname.toLowerCase();
+    return PUSH_HOSTS.some(function (d) {
+      return d.charAt(0) === "." ? h.endsWith(d) : h === d;
+    });
+  } catch (e) {
+    return false;
+  }
+}
+
 async function sendPush(job, run) {
   try {
     if (run.status !== "done") return "skip";
@@ -281,9 +308,10 @@ async function sendPush(job, run) {
     const raw = doc.fields && doc.fields.sub && doc.fields.sub.stringValue;
     if (!raw) return "no_sub";
     const sub = JSON.parse(raw);
-    await wp.sendNotification(sub, JSON.stringify({
+    if (!safePushEndpoint(sub)) return "bad_sub";
+    await wp.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify({
       title: "Aeon",
-      body: "خلص الرد",
+      body: "اكتمل رد Aeon",
       data: { chatId: run.chatId || "", runId: run.id }
     }));
     return "sent";
