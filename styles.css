@@ -521,3 +521,69 @@ input, textarea, select { font-family: inherit; }
 .att-chip.mode-chip { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .att-chip.mode-chip span { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
 .att-chip.mode-chip svg { width: 13px; height: 13px; }
+
+/* ============================================================
+   الحساب والمزامنة
+   ============================================================ */
+
+.round-btn.acc-btn { padding: 0; overflow: hidden; }
+.round-btn.acc-btn img { width: 100%; height: 100%; object-fit: cover; }
+
+.acc-card {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg-soft);
+  padding: 18px 16px 16px;
+  margin-bottom: 16px;
+}
+.acc-hero {
+  width: 52px; height: 52px; margin: 2px auto 14px;
+  display: grid; place-items: center;
+  border-radius: 16px; background: var(--accent-soft); color: var(--accent);
+}
+.acc-hero svg { width: 26px; height: 26px; }
+.acc-h { margin: 0 0 8px; font-size: 16px; font-weight: 800; text-align: center; }
+.acc-p { margin: 0 0 18px; font-size: 13.5px; line-height: 1.9; color: var(--muted); text-align: center; font-weight: 500; }
+
+.btn-google {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; padding: 14px 18px; border-radius: 999px;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--line-strong);
+  font-size: 14.5px; font-weight: 800;
+}
+.btn-google:active { transform: scale(.995); }
+.btn-google[disabled] { opacity: .6; }
+.acc-skip { display: block; width: 100%; margin-top: 12px; padding: 12px; font-size: 13px; font-weight: 700; color: var(--muted); }
+
+.acc-me { display: flex; align-items: center; gap: 12px; }
+.acc-avatar {
+  width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%;
+  object-fit: cover; background: var(--card);
+}
+.acc-avatar.ph { display: grid; place-items: center; color: var(--muted); }
+.acc-avatar.ph svg { width: 22px; height: 22px; }
+.acc-id { min-width: 0; }
+.acc-id b { display: block; font-size: 15px; font-weight: 800; }
+.acc-id small { display: block; font-size: 12px; color: var(--dim); font-weight: 600; direction: ltr; text-align: start; }
+.acc-sync {
+  display: flex; align-items: center; gap: 7px;
+  margin: 14px 0 16px; font-size: 12.5px; font-weight: 700; color: var(--muted);
+}
+.acc-sync .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+.acc-sync .dot.ok { background: var(--ok); }
+
+.acc-note {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin: 0 0 18px; padding: 12px 14px;
+  border-radius: 14px; background: var(--card);
+  font-size: 12px; line-height: 1.85; color: var(--muted); font-weight: 500;
+}
+.acc-note svg { width: 18px; height: 18px; flex: 0 0 18px; margin-top: 2px; color: var(--accent); }
+
+.acc-others { margin-bottom: 10px; }
+.acc-others h4 { margin: 0 0 10px; font-size: 12px; font-weight: 800; color: var(--dim); }
+.acc-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.acc-row img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+.acc-row span { font-size: 13px; font-weight: 700; }
+.acc-row small { display: block; font-size: 11px; color: var(--dim); font-weight: 600; direction: ltr; }

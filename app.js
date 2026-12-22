@@ -11,6 +11,7 @@
   const S = window.MunjizStore;
   const T = window.MunjizTools;
   const A = window.MunjizArt;
+  const C = window.MunjizCloud;
   const view = document.getElementById("view");
   const topbar = document.getElementById("topbar");
   const composer = document.getElementById("composer");
@@ -160,7 +161,9 @@
     expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 19h14"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12a7 7 0 1 1-2.5-5.4"/><path d="M19 4v4h-4"/></svg>',
-    save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11L19 7.5v12H5z"/><path d="M8.5 4.5v5h7v-5"/><path d="M8.5 19v-5.5h7V19"/></svg>'
+    save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11L19 7.5v12H5z"/><path d="M8.5 4.5v5h7v-5"/><path d="M8.5 19v-5.5h7V19"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17.5h9.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 7 17.5z"/></svg>'
   };
 
   /* ---------------- الشيت ---------------- */
@@ -188,6 +191,8 @@
       '<button class="menu-item" id="m-chats"><span class="ico">' + ICON.chat + "</span>المحادثات<small>" + stats.chats + "</small></button>" +
       '<button class="menu-item" id="m-code"><span class="ico">' + ICON.code + "</span>البرمجة<small>" + (stats.snippets + stats.projects) + "</small></button>" +
       '<button class="menu-item" id="m-art"><span class="ico">' + ICON.play + "</span>المعاينات<small>" + stats.artifacts + "</small></button>" +
+      '<button class="menu-item" id="m-account"><span class="ico">' + ICON.user + "</span>الحساب<small>" +
+        esc(accountLabel()) + "</small></button>" +
       '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة منجز<small>" + stats.memory + "</small></button>" +
       '<button class="menu-item" id="m-theme"><span class="ico">' + ICON.theme + "</span>المظهر" +
       "<small>" + (dark ? "غامق" : "فاتح") + "</small></button>" +
@@ -205,6 +210,7 @@
     document.getElementById("m-chats").addEventListener("click", () => { closeSheet(); location.hash = "#/chats"; });
     document.getElementById("m-code").addEventListener("click", () => { closeSheet(); location.hash = "#/code"; });
     document.getElementById("m-art").addEventListener("click", () => { closeSheet(); location.hash = "#/artifacts"; });
+    document.getElementById("m-account").addEventListener("click", () => { closeSheet(); location.hash = "#/account"; });
     document.getElementById("m-memory").addEventListener("click", openMemory);
     document.getElementById("m-theme").addEventListener("click", () => { toggleTheme(); closeSheet(); });
     document.getElementById("m-settings").addEventListener("click", openSettings);
@@ -327,8 +333,14 @@
 
   function renderHome() {
     composer.hidden = false;
+    const acc = S.account();
+    const me = acc.list.filter((a) => a.uid === acc.current)[0];
     topbar.innerHTML =
       '<div class="title"></div>' +
+      (me
+        ? '<a class="round-btn acc-btn" href="#/account" aria-label="الحساب">' +
+          (me.picture ? '<img src="' + esc(me.picture) + '" alt="">' : ICON.user) + "</a>"
+        : "") +
       '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
     view.innerHTML = online
@@ -1337,6 +1349,123 @@
     hydratePreviews(view);
   }
 
+
+  /* ---------------- الحساب والمزامنة ---------------- */
+
+  function accountLabel() {
+    const acc = S.account();
+    const me = acc.list.filter((a) => a.uid === acc.current)[0];
+    return me ? (me.name || me.email || "حساب جوجل") : "تسجيل الدخول";
+  }
+
+  function syncLabel() {
+    const st = C ? C.status() : { status: "local" };
+    if (!S.account().current) return "بدون حساب";
+    if (st.status === "synced") return "متزامن";
+    if (st.status === "syncing") return "جارٍ الحفظ…";
+    if (st.status === "connecting") return "يتصل…";
+    if (st.status === "error") return "تعذّرت المزامنة";
+    return "على الجهاز";
+  }
+
+  function renderAccount() {
+    composer.hidden = true;
+    const acc = S.account();
+    const me = acc.list.filter((a) => a.uid === acc.current)[0];
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
+      '<div class="title"><b>الحساب</b><span>' + esc(me ? "متصل بحساب جوجل" : "بدون حساب") + "</span></div>" +
+      '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
+
+    const others = acc.list.filter((a) => a.uid !== acc.current);
+    const signed = me
+      ? '<div class="acc-card">' +
+          '<div class="acc-me">' +
+            (me.picture ? '<img class="acc-avatar" src="' + esc(me.picture) + '" alt="">' : '<div class="acc-avatar ph">' + ICON.user + "</div>") +
+            '<div class="acc-id"><b>' + esc(me.name) + "</b><small>" + esc(me.email) + "</small></div>" +
+          "</div>" +
+          '<div class="acc-sync"><span class="dot ' + (syncLabel() === "متزامن" ? "ok" : "") + '"></span>' + esc(syncLabel()) + "</div>" +
+          '<button class="btn-wide" id="acc-sync">مزامنة الآن</button>' +
+          '<button class="btn-check" id="acc-out" style="margin-top:10px">تسجيل الخروج</button>' +
+        "</div>"
+      : '<div class="acc-card">' +
+          '<div class="acc-hero">' + ICON.cloud + "</div>" +
+          '<h3 class="acc-h">سجّل الدخول بحساب جوجل</h3>' +
+          '<p class="acc-p">محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك على جوجل، وتلاقيها على أي جهاز تدخل منه.</p>' +
+          '<button class="btn-google" id="acc-in">' +
+            '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.5h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.6z"/><path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.6 2.4-6.4 0-11.8-3.7-13.7-9.8l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/></svg>' +
+            "الدخول بحساب جوجل</button>" +
+          '<button class="btn-ghost acc-skip" id="acc-skip">المتابعة بدون حساب</button>' +
+        "</div>";
+
+    view.innerHTML = signed +
+      '<p class="acc-note">' + ICON.cloud +
+        "<span>محادثاتك محفوظة في حسابك على جوجل وتتزامن بين أجهزتك. نسخة محلية تفضل على الجهاز فيشتغل منجز بلا إنترنت، " +
+        "و«نسخة احتياطية» في القائمة تنزّل كل شيء في ملف. مفتاح النموذج لا يُرفع إلى السحابة — يبقى على هذا الجهاز وحده.</span></p>" +
+      (others.length
+        ? '<div class="acc-others"><h4>حسابات دخلت من هذا الجهاز</h4>' +
+          others.map((a) => '<div class="acc-row">' +
+            (a.picture ? '<img src="' + esc(a.picture) + '" alt="">' : "") +
+            "<span>" + esc(a.name) + "<small>" + esc(a.email) + "</small></span></div>").join("") +
+          '<p class="hint">للدخول بحساب آخر اضغط «الدخول بحساب جوجل» واختر الحساب.</p></div>'
+        : "") +
+      '<p class="hint" style="margin-top:18px">الخروج لا يمسح شيئًا: بياناتك تفضل في حسابك وفي نسخة الجهاز.</p>';
+
+    document.getElementById("menu-btn").addEventListener("click", openMenu);
+    const inBtn = document.getElementById("acc-in");
+    if (inBtn) inBtn.addEventListener("click", doSignIn);
+    const outBtn = document.getElementById("acc-out");
+    if (outBtn) outBtn.addEventListener("click", async () => {
+      if (!confirm("تسجيل الخروج؟ بياناتك تفضل في حسابك، والنسخة المحلية للحساب تفضل على الجهاز.")) return;
+      outBtn.disabled = true;
+      try {
+        await C.signOut();
+        toast("خرجت من الحساب");
+        route();
+      } catch (e) { outBtn.disabled = false; toast("تعذّر الخروج"); }
+    });
+    const syncBtn = document.getElementById("acc-sync");
+    if (syncBtn) syncBtn.addEventListener("click", async () => {
+      syncBtn.disabled = true;
+      try {
+        S.syncAll();
+        await C.pushNow();
+        toast("تمت المزامنة");
+      } catch (e) { toast("تعذّرت المزامنة الآن"); }
+      syncBtn.disabled = false;
+      renderAccount();
+    });
+    const skip = document.getElementById("acc-skip");
+    if (skip) skip.addEventListener("click", () => { location.hash = "#/new"; });
+  }
+
+  async function doSignIn() {
+    if (!C) { toast("المزامنة غير متاحة"); return; }
+    const btn = document.getElementById("acc-in");
+    if (btn) { btn.disabled = true; btn.textContent = "جارٍ الدخول…"; }
+    try {
+      const p = await C.signIn();
+      if (!p) return; // تحويل كامل — الصفحة هترجع بعد الدخول
+      toast("أهلاً " + (p.name || ""));
+      location.hash = "#/new";
+      route();
+    } catch (e) {
+      const code = String((e && e.code) || "");
+      if (code === "cancelled") toast("أُلغي الدخول");
+      else if (/popup|operation-not-supported|disallowed|web-storage/i.test(code)) {
+        toast("المتصفح منع نافذة الدخول — جرّب من كروم");
+      } else if (/unauthorized-domain/.test(code)) {
+        toast("النطاق غير مصرّح به في Firebase");
+      } else if (/network/.test(code)) {
+        toast("لا يوجد اتصال بالإنترنت");
+      } else {
+        toast("تعذّر الدخول (" + code.replace("auth/", "") + ")");
+      }
+      const b = document.getElementById("acc-in");
+      if (b) { b.disabled = false; b.textContent = "الدخول بحساب جوجل"; }
+    }
+  }
+
   /* ---------------- الذاكرة ---------------- */
 
   function openMemory() {
@@ -1496,6 +1625,7 @@
     if (hash.startsWith("#/chats") || hash.startsWith("#/runs")) { renderChats(); return; }
     if (hash.startsWith("#/code")) { renderCode(); return; }
     if (hash.startsWith("#/artifacts")) { renderArtifacts(); return; }
+    if (hash.startsWith("#/account")) { renderAccount(); return; }
     renderHome();
   }
 
@@ -1576,6 +1706,20 @@
   setupInstall();
   applyTheme(S.settings().theme);
   route();
+
+  /* الحساب: نستعيد الجلسة تلقائيًا لو دخل قبل كده */
+  if (C) {
+    C.attachStore(S);
+    C.onAuth((p) => {
+      const hash = location.hash || "#/new";
+      if (hash.startsWith("#/account") || hash.startsWith("#/new")) route();
+    });
+    C.onStatus(() => {
+      const hash = location.hash || "#/new";
+      if (hash.startsWith("#/account")) route();
+    });
+    if (S.account().current) C.ready().catch(() => {});
+  }
 
   // تسجيل الـ Service Worker (يخلي التطبيق يفتح بسرعة ومن غير إنترنت)
   if ("serviceWorker" in navigator) {

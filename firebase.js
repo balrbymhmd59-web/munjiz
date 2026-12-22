@@ -1,0 +1,281 @@
+/* ============================================================
+   منجز — الحساب والمزامنة (Firebase)
+   ------------------------------------------------------------
+   • الدخول بحساب جوجل عبر Firebase Auth.
+   • المزامنة عبر Firestore: محادثات، رسائل، ذاكرة، مقتطفات،
+     مشاريع، ومعاينات — تحت مستند المستخدم وحده.
+   • الكاش المحلي (localStorage) يفضل هو مصدر العرض، فالتطبيق
+     يشتغل بلا إنترنت ويكتب في السحابة لما يرجع الاتصال.
+   • مفتاح النموذج لا يُزامَن أبدًا: يفضل على الجهاز وحده.
+
+   قواعد Firestore المطلوبة (تُنشر في الكونسول):
+     match /users/{uid}/{document=**} {
+       allow read, write: if request.auth != null && request.auth.uid == uid;
+     }
+   ============================================================ */
+
+(function () {
+  const CONFIG = {
+    apiKey: "AIzaSyAQZv64VtGUb2_xTAHeaWdMrSdNrK9L2rw",
+    authDomain: "munjiz-cfdc5.firebaseapp.com",
+    projectId: "munjiz-cfdc5",
+    storageBucket: "munjiz-cfdc5.firebasestorage.app",
+    messagingSenderId: "292349292378",
+    appId: "1:292349292378:web:7cc4ba45f0471338040d63"
+  };
+  const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const COLLS = ["chats", "runs", "memory", "snippets", "projects", "artifacts"];
+
+  let loading = null, app = null, auth = null, db = null;
+  let currentUser = null;
+  let store = null;
+  let uid = null;
+  let unsubs = [];
+  let dirty = new Map();
+  let timer = null;
+  let status = "local";   // local | connecting | syncing | synced | error | off
+  let statusNote = "";
+  const statusCbs = [];
+  const authCbs = [];
+
+  /* ---------------- الحالة ---------------- */
+
+  function setStatus(s, note) {
+    status = s;
+    statusNote = note || "";
+    statusCbs.forEach((f) => { try { f(status, statusNote); } catch (e) {} });
+  }
+
+  function onStatus(fn) {
+    statusCbs.push(fn);
+    try { fn(status, statusNote); } catch (e) {}
+  }
+
+  function statusInfo() { return { status: status, note: statusNote }; }
+
+  function profileOf(u) {
+    if (!u) return null;
+    return {
+      uid: u.uid,
+      name: u.displayName || (u.email || "").split("@")[0] || "حساب جوجل",
+      email: u.email || "",
+      picture: u.photoURL || ""
+    };
+  }
+
+  function onAuth(fn) { authCbs.push(fn); }
+  function emitAuth(user) {
+    const p = profileOf(user);
+    authCbs.forEach((f) => { try { f(p); } catch (e) {} });
+  }
+
+  /* ---------------- تحميل SDK ---------------- */
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error("sdk_load_failed"));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ready() {
+    if (auth) return true;
+    if (loading) return loading;
+    loading = (async () => {
+      if (!window.firebase) {
+        await loadScript(SDK + "firebase-app-compat.js");
+        await loadScript(SDK + "firebase-auth-compat.js");
+        await loadScript(SDK + "firebase-firestore-compat.js");
+      }
+      app = window.firebase.apps && window.firebase.apps.length
+        ? window.firebase.app()
+        : window.firebase.initializeApp(CONFIG);
+      auth = window.firebase.auth();
+      db = window.firebase.firestore();
+      try { await db.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
+      try { await auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
+
+      auth.onAuthStateChanged((u) => {
+        currentUser = u || null;
+        const p = profileOf(u);
+        if (p) {
+          if (store) store.signIn(p);
+          startSync(p.uid);
+        } else {
+          stopSync();
+          if (store) store.signOut();
+        }
+        emitAuth(p);
+      });
+      return true;
+    })();
+    return loading;
+  }
+
+  /* ---------------- الدخول والخروج ---------------- */
+
+  async function signIn() {
+    await ready();
+    const provider = new window.firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    try {
+      const res = await auth.signInWithPopup(provider);
+      return profileOf(res && res.user);
+    } catch (e) {
+      const code = String((e && e.code) || "");
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        const err = new Error("cancelled");
+        err.code = code;
+        throw err;
+      }
+      if (/popup|operation-not-supported|disallowed|web-storage/i.test(code)) {
+        // بعض البيئات (تطبيق أندرويد) تمنع النوافذ: نجرّب التحويل الكامل
+        await auth.signInWithRedirect(provider);
+        return null;
+      }
+      const err = new Error("sign_in_failed");
+      err.code = code;
+      throw err;
+    }
+  }
+
+  async function signOutNow() {
+    await ready();
+    await auth.signOut();
+    stopSync();
+  }
+
+  function isWebView() {
+    const ua = navigator.userAgent || "";
+    return /wv\)|MunjizApp\//i.test(ua);
+  }
+
+  /* ---------------- المزامنة ---------------- */
+
+  function userDoc() { return db.collection("users").doc(uid); }
+  function collRef(kind) { return userDoc().collection(kind); }
+
+  function clean(item) {
+    const out = {};
+    Object.keys(item || {}).forEach((k) => {
+      const v = item[k];
+      if (v === undefined) return;
+      out[k] = v;
+    });
+    return out;
+  }
+
+  function queue(kind, action, item) {
+    if (!uid || !db) return;
+    if (kind === "settings") {
+      const s = Object.assign({}, item || {});
+      delete s.apiKey;                 // المفتاح يفضل على الجهاز
+      dirty.set("settings", { kind: kind, action: "upsert", item: s });
+    } else if (item && item.id) {
+      dirty.set(kind + ":" + item.id, { kind: kind, action: action, item: item });
+    }
+    setStatus("syncing");
+    clearTimeout(timer);
+    timer = setTimeout(flush, 900);
+  }
+
+  async function flush() {
+    if (!uid || !db) return;
+    if (!navigator.onLine) { setStatus("local", "offline"); return; }
+    const jobs = Array.from(dirty.values());
+    dirty.clear();
+    if (!jobs.length) return;
+    try {
+      let batch = db.batch(), n = 0;
+      for (const j of jobs) {
+        if (j.kind === "settings") {
+          batch.set(userDoc().collection("profile").doc("settings"), { settings: clean(j.item), updatedAt: Date.now() }, { merge: true });
+        } else if (j.action === "delete") {
+          batch.delete(collRef(j.kind).doc(j.item.id));
+        } else {
+          batch.set(collRef(j.kind).doc(j.item.id), clean(j.item), { merge: true });
+        }
+        n++;
+        if (n === 450) { await batch.commit(); batch = db.batch(); n = 0; }
+      }
+      if (n) await batch.commit();
+      setStatus("synced");
+    } catch (e) {
+      setStatus("error", (e && e.code) || "write_failed");
+    }
+  }
+
+  /** يرفع كل ما على الجهاز أول مرة، عشان ما يضيعش شيء */
+  function seed() {
+    if (!store) return;
+    COLLS.forEach((kind) => {
+      const list = store.listFor(kind) || [];
+      list.forEach((item) => queue(kind, "upsert", item));
+    });
+    const s = Object.assign({}, store.settings() || {});
+    delete s.apiKey;
+    queue("settings", "upsert", s);
+  }
+
+  function startSync(newUid) {
+    if (!db || !newUid) return;
+    if (uid === newUid && unsubs.length) return;
+    stopSync();
+    uid = newUid;
+    setStatus("connecting");
+    let first = {};
+    COLLS.forEach((kind) => {
+      first[kind] = true;
+      const un = collRef(kind).onSnapshot((snap) => {
+        snap.docChanges().forEach((ch) => {
+          const item = Object.assign({ id: ch.doc.id }, ch.doc.data());
+          if (ch.type === "removed") store.applyRemote(kind, "delete", item);
+          else store.applyRemote(kind, "upsert", item);
+        });
+        if (first[kind]) { first[kind] = false; if (!snap.metadata.fromCache) seedCollection(kind); }
+        if (!snap.metadata.fromCache) setStatus("synced");
+      }, (err) => setStatus("error", (err && err.code) || "read_failed"));
+      unsubs.push(un);
+    });
+    unsubs.push(userDoc().collection("profile").doc("settings").onSnapshot((snap) => {
+      if (snap.exists && snap.data().settings) store.applyRemote("settings", "upsert", snap.data().settings);
+    }, () => {}));
+  }
+
+  function seedCollection(kind) {
+    if (!store) return;
+    (store.listFor(kind) || []).forEach((item) => queue(kind, "upsert", item));
+  }
+
+  function stopSync() {
+    unsubs.forEach((u) => { try { u(); } catch (e) {} });
+    unsubs = [];
+    uid = null;
+    dirty.clear();
+    clearTimeout(timer);
+    setStatus("local");
+  }
+
+  async function pushNow() {
+    clearTimeout(timer);
+    await flush();
+  }
+
+  window.MunjizCloud = {
+    config: CONFIG,
+    ready: ready,
+    signIn: signIn,
+    signOut: signOutNow,
+    onAuth: onAuth,
+    onStatus: onStatus,
+    status: statusInfo,
+    isWebView: isWebView,
+    attachStore: (s) => { store = s; },
+    queue: queue,
+    pushNow: pushNow
+  };
+})();

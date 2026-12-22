@@ -12,8 +12,43 @@
    ============================================================ */
 
 (function () {
-  const KEY = "munjiz.v2";
+  const KEY_BASE = "munjiz.v2";       // بيانات «بدون حساب»
   const OLD_KEY = "munjiz.v1";
+  const REG_KEY = "munjiz.accounts";  // سجل الحسابات على هذا الجهاز
+
+  let currentUid = "";
+  let applyingRemote = false;
+
+  function keyFor(uid) { return uid ? KEY_BASE + "@" + uid : KEY_BASE; }
+
+  function loadRegistry() {
+    try {
+      const raw = localStorage.getItem(REG_KEY);
+      const r = raw ? JSON.parse(raw) : {};
+      return { current: r.current || "", ever: !!r.ever, list: Array.isArray(r.list) ? r.list : [] };
+    } catch (e) { return { current: "", ever: false, list: [] }; }
+  }
+  function saveRegistry(r) {
+    try { localStorage.setItem(REG_KEY, JSON.stringify(r)); } catch (e) {}
+  }
+
+  function hasData(s) {
+    if (!s) return false;
+    return !!(s.chats.length || s.runs.length || s.memory.length || s.notes.length ||
+      s.artifacts.length || s.code.snippets.length || s.code.projects.length);
+  }
+
+  function stampOf(x) {
+    if (!x) return 0;
+    return x.updatedAt || x.at || x.finishedAt || x.createdAt || 0;
+  }
+
+  function emit(kind, action, item) {
+    if (applyingRemote) return;
+    if (window.MunjizCloud && window.MunjizCloud.queue) {
+      try { window.MunjizCloud.queue(kind, action, item); } catch (e) {}
+    }
+  }
   const MAX_RUNS = 120;      // أقصى عدد أدوار محفوظة
   const MAX_CHATS = 60;      // أقصى عدد محادثات
   const MAX_MEMORY = 60;     // أقصى عدد حقائق في الذاكرة
@@ -81,16 +116,18 @@
     return base;
   }
 
+  currentUid = loadRegistry().current || "";
   let state = load();
 
   function load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(keyFor(currentUid));
       if (raw) return normalize(JSON.parse(raw));
+      if (currentUid) return defaults();   // حساب جديد على هذا الجهاز
       const old = localStorage.getItem(OLD_KEY);
       if (old) {
         const migrated = migrate(JSON.parse(old));
-        try { localStorage.setItem(KEY, JSON.stringify(migrated)); } catch (e) {}
+        try { localStorage.setItem(keyFor(""), JSON.stringify(migrated)); } catch (e) {}
         return migrated;
       }
       return defaults();
@@ -101,7 +138,7 @@
 
   function save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify(state));
+      localStorage.setItem(keyFor(currentUid), JSON.stringify(state));
     } catch (e) {
       // التخزين ممكن يمتلئ — التطبيق بيكمل عادي
     }
@@ -121,11 +158,20 @@
     });
   }
 
+  function upsertAccount(list, p) {
+    const out = (list || []).filter((a) => a.uid !== p.uid);
+    out.unshift({ uid: p.uid, name: p.name, email: p.email, picture: p.picture, lastAt: Date.now() });
+    return out.slice(0, 8);
+  }
+
   const Store = {
     settings: () => state.settings,
     setSettings(patch) {
       Object.assign(state.settings, patch || {});
       save();
+      const s = Object.assign({}, state.settings);
+      delete s.apiKey;                  // المفتاح لا يطلع من الجهاز
+      emit("settings", "upsert", s);
     },
 
     /* ---------------- المحادثات ---------------- */
@@ -143,6 +189,7 @@
         turns: []
       };
       state.chats.unshift(chat);
+      emit("chats", "upsert", chat);
       if (state.chats.length > MAX_CHATS) {
         const dropped = state.chats.splice(MAX_CHATS);
         const dropIds = {};
@@ -156,7 +203,9 @@
       const chat = Store.getChat(id);
       if (!chat) return null;
       Object.assign(chat, patch || {});
+      chat.updatedAt = Date.now();
       save();
+      emit("chats", "upsert", chat);
       return chat;
     },
     renameChat(id, title) {
@@ -165,9 +214,12 @@
       return Store.updateChat(id, { title: t.slice(0, 60) });
     },
     deleteChat(id) {
+      const gone = state.runs.filter((r) => r.chatId === id).map((r) => r.id);
       state.chats = state.chats.filter((c) => c.id !== id);
       state.runs = state.runs.filter((r) => r.chatId !== id);
       save();
+      emit("chats", "delete", { id: id });
+      gone.forEach((rid) => emit("runs", "delete", { id: rid }));
     },
     clearChats() {
       state.chats = [];
@@ -222,6 +274,8 @@
         if (!chat.title || chat.title === "محادثة جديدة") chat.title = titleOf(goal);
       }
       save();
+      emit("runs", "upsert", run);
+      if (chat) emit("chats", "upsert", chat);
       return run;
     },
     updateRun(id, patch) {
@@ -231,11 +285,14 @@
       const chat = run.chatId ? Store.getChat(run.chatId) : null;
       if (chat) chat.updatedAt = Date.now();
       save();
+      emit("runs", "upsert", run);
+      if (chat) emit("chats", "upsert", chat);
       return run;
     },
     deleteRun(id) {
       const run = Store.getRun(id);
       state.runs = state.runs.filter((r) => r.id !== id);
+      emit("runs", "delete", { id: id });
       if (run && run.chatId) {
         const chat = Store.getChat(run.chatId);
         if (chat) chat.turns = (chat.turns || []).filter((t) => t !== id);
@@ -261,15 +318,19 @@
       state.memory.unshift(item);
       if (state.memory.length > MAX_MEMORY) state.memory.length = MAX_MEMORY;
       save();
+      emit("memory", "upsert", item);
       return item;
     },
     removeMemory(id) {
       state.memory = state.memory.filter((m) => m.id !== id);
       save();
+      emit("memory", "delete", { id: id });
     },
     clearMemory() {
+      const ids = state.memory.map((m) => m.id);
       state.memory = [];
       save();
+      ids.forEach((id) => emit("memory", "delete", { id: id }));
     },
 
     /* ---------------- البرمجة ---------------- */
@@ -289,11 +350,13 @@
       state.code.snippets.unshift(snip);
       if (state.code.snippets.length > 80) state.code.snippets.length = 80;
       save();
+      emit("snippets", "upsert", snip);
       return snip;
     },
     deleteSnippet(id) {
       state.code.snippets = state.code.snippets.filter((s) => s.id !== id);
       save();
+      emit("snippets", "delete", { id: id });
     },
 
     projects: () => state.code.projects,
@@ -311,11 +374,13 @@
       state.code.projects.unshift(pr);
       if (state.code.projects.length > 40) state.code.projects.length = 40;
       save();
+      emit("projects", "upsert", pr);
       return pr;
     },
     deleteProject(id) {
       state.code.projects = state.code.projects.filter((p) => p.id !== id);
       save();
+      emit("projects", "delete", { id: id });
     },
 
     /* ---------------- المعاينات (Artifacts) ---------------- */
@@ -341,6 +406,7 @@
         updatedAt: Date.now()
       };
       state.artifacts.unshift(art);
+      emit("artifacts", "upsert", art);
       if (state.artifacts.length > MAX_ARTIFACTS) {
         // نمسح الأقدم غير المحفوظ أولًا، ولو كله محفوظ نمسح الأقدم
         const idx = state.artifacts.map((a, i) => ({ a, i })).filter((x) => !x.a.saved).map((x) => x.i).pop();
@@ -355,12 +421,14 @@
       Object.assign(art, patch || {});
       art.updatedAt = Date.now();
       save();
+      emit("artifacts", "upsert", art);
       return art;
     },
     deleteArtifact(id) {
       state.artifacts = state.artifacts.filter((a) => a.id !== id);
       state.runs.forEach((r) => { if (r.artifact === id) r.artifact = ""; });
       save();
+      emit("artifacts", "delete", { id: id });
     },
     clearArtifacts() {
       state.artifacts = [];
@@ -392,6 +460,11 @@
       return {
         app: "munjiz",
         version: 2,
+        account: (function () {
+          const reg = loadRegistry();
+          const me = reg.list.filter((a) => a.uid === currentUid)[0];
+          return me ? { uid: me.uid, email: me.email, name: me.name } : null;
+        })(),
         exportedAt: new Date().toISOString(),
         settings: settings,
         chats: state.chats,
@@ -443,6 +516,104 @@
         artifacts: state.artifacts.length
       };
     },
+    /* ---------------- الحساب ---------------- */
+
+    account() {
+      const reg = loadRegistry();
+      return { current: currentUid, list: reg.list };
+    },
+
+    /** الدخول لحساب: ينقل بيانات «بدون حساب» لأول حساب يدخل على الجهاز */
+    signIn(profile) {
+      if (!profile || !profile.uid) return null;
+      if (currentUid === profile.uid) {
+        const reg = loadRegistry();
+        reg.list = upsertAccount(reg.list, profile);
+        reg.current = profile.uid;
+        reg.ever = true;
+        saveRegistry(reg);
+        return { migrated: false };
+      }
+      save();
+      const reg = loadRegistry();
+      const target = keyFor(profile.uid);
+      let migrated = false;
+      if (!localStorage.getItem(target) && !currentUid && hasData(state)) {
+        try { localStorage.setItem(target, JSON.stringify(state)); migrated = true; } catch (e) {}
+      }
+      if (migrated) {
+        try { localStorage.removeItem(keyFor("")); } catch (e) {}
+      }
+      currentUid = profile.uid;
+      reg.current = profile.uid;
+      reg.ever = true;
+      reg.list = upsertAccount(reg.list, profile);
+      saveRegistry(reg);
+      state = load();
+      return { migrated: migrated, chats: state.chats.length, runs: state.runs.length };
+    },
+
+    signOut() {
+      save();
+      const reg = loadRegistry();
+      reg.current = "";
+      saveRegistry(reg);
+      currentUid = "";
+      state = load();
+      return true;
+    },
+
+    /** يُستدعى من المزامنة فقط: تطبيق تغيير جاي من السحابة */
+    applyRemote(kind, action, item) {
+      if (!item) return;
+      let pushLocal = null;
+      applyingRemote = true;
+      try {
+        if (kind === "settings") {
+          const patch = Object.assign({}, item);
+          delete patch.apiKey;
+          Object.assign(state.settings, patch);
+        } else {
+          const list = Store.listFor(kind);
+          if (!list) return;
+          const i = list.findIndex((x) => x.id === item.id);
+          if (action === "delete") {
+            if (i >= 0) list.splice(i, 1);
+          } else if (i < 0) {
+            list.unshift(item);
+          } else if (stampOf(item) >= stampOf(list[i])) {
+            list[i] = Object.assign({}, list[i], item);
+          } else {
+            pushLocal = list[i];
+          }
+        }
+        save();
+      } finally {
+        applyingRemote = false;
+      }
+      if (pushLocal) emit(kind, "upsert", pushLocal);
+    },
+
+    listFor(kind) {
+      if (kind === "chats") return state.chats;
+      if (kind === "runs") return state.runs;
+      if (kind === "memory") return state.memory;
+      if (kind === "snippets") return state.code.snippets;
+      if (kind === "projects") return state.code.projects;
+      if (kind === "artifacts") return state.artifacts;
+      return null;
+    },
+
+    /** يرفع كل بيانات الحساب الحالي للسحابة (بعد استيراد نسخة مثلًا) */
+    syncAll() {
+      ["chats", "runs", "memory", "snippets", "projects", "artifacts"].forEach((kind) => {
+        (Store.listFor(kind) || []).forEach((item) => emit(kind, "upsert", item));
+      });
+      const s = Object.assign({}, state.settings);
+      delete s.apiKey;
+      emit("settings", "upsert", s);
+    },
+
     stats() {
       return {
         chats: state.chats.length,

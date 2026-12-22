@@ -6,12 +6,13 @@
    نداءات الموديل والبحث بتروح للشبكة عادي — مفيش تخزين ليها.
    ============================================================ */
 
-const VERSION = "munjiz-v15";
+const VERSION = "munjiz-v16";
 const SHELL = [
   "./",
   "index.html",
   "styles.css",
   "store.js",
+  "firebase.js",
   "tools.js",
   "llm.js",
   "agent.js",
