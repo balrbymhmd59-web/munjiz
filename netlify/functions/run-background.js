@@ -254,10 +254,41 @@ async function runOne(job) {
   });
 
   await finished;
+  await sendPush(job, run);
   run.serverState = "finished";
   clearTimeout(timer);
   await schedule(true);
   RUNS.delete(run.id);
+}
+
+/* ---------------- إشعار الرد (Web Push) ---------------- */
+
+async function sendPush(job, run) {
+  try {
+    if (run.status !== "done") return;
+    if (!process.env.VAPID_PUBLIC || !process.env.VAPID_PRIVATE) return;
+    let wp = null;
+    try { wp = require("web-push"); } catch (e) { return; }
+    wp.setVapidDetails(
+      process.env.VAPID_SUBJECT || "mailto:aeon@example.com",
+      process.env.VAPID_PUBLIC,
+      process.env.VAPID_PRIVATE
+    );
+    const url = FS + encodeURIComponent(job.uid) + "/profile/push?key=" + WEBKEY;
+    const res = await fetch(url, { headers: { Authorization: "Bearer " + job.token } });
+    if (!res.ok) return;
+    const doc = await res.json().catch(function () { return {}; });
+    const raw = doc.fields && doc.fields.sub && doc.fields.sub.stringValue;
+    if (!raw) return;
+    const sub = JSON.parse(raw);
+    await wp.sendNotification(sub, JSON.stringify({
+      title: "Aeon",
+      body: "خلص الرد",
+      data: { chatId: run.chatId || "", runId: run.id }
+    }));
+  } catch (e) {
+    /* الإشعار كمال، مش أساس — أي فشل هنا ما يأثرش على التشغيل */
+  }
 }
 
 /* ---------------- نقطة الدخول ---------------- */

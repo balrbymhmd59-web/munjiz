@@ -301,6 +301,49 @@
     });
   }
 
+  /* ---------------- إشعار الرد (Web Push) ---------------- */
+
+  function notifyFieldHTML() {
+    const N = window.AeonNotify;
+    const ok = N ? N.supported() : false;
+    const on = N ? N.on() : false;
+    const hint = !ok
+      ? "الإشعارات دي مش متاحة هنا (نسخة الأندرويد المثبّتة APK مش بتدعمها). الرد هيكون مستني لما تفتح التطبيق."
+      : "إشعار عام «Aeon خلّص الرد» لما التشغيل يخلص وانت برّه التطبيق — من غير أي كلام من سؤالك أو الجواب. اختياري تمامًا، وبيتوقف في أي وقت.";
+    return '<div class="field"><label>إشعار لما الرد يخلص</label>' +
+      (ok
+        ? '<div class="seg" id="seg-push">' +
+          '<button data-push="on" class="' + (on ? "on" : "") + '">مفعّل</button>' +
+          '<button data-push="off" class="' + (on ? "" : "on") + '">متوقف</button></div>'
+        : "") +
+      '<p class="hint" id="push-status">' + esc(hint) + '</p></div>';
+  }
+
+  function wireNotifyField() {
+    const N = window.AeonNotify;
+    const seg = document.getElementById("seg-push");
+    if (!N || !seg) return;
+    const statusEl = document.getElementById("push-status");
+    seg.querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const want = b.dataset.push === "on";
+        const r = want ? await N.enable() : await N.disable();
+        const okOn = r === "on";
+        seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", (x.dataset.push === "on") === okOn));
+        if (statusEl) {
+          statusEl.textContent = okOn
+            ? "تمام — هيوصلك إشعار لما الرد يخلص وانت برّه التطبيق."
+            : r === "denied"
+            ? "الإشعارات مرفوضة من إعدادات المتصفح. تقدر تسمح بيها من إعدادات الموقع."
+            : r === "unsupported"
+            ? "الإشعارات دي مش متاحة هنا (نسخة الأندرويد المثبّتة APK مش بتدعمها)."
+            : "الإشعارات متوقفة.";
+        }
+        toast(okOn ? "إشعار الرد مفعّل" : "إشعار الرد متوقف");
+      });
+    });
+  }
+
   /* ---------------- التنفيذ على السيرفر ---------------- */
 
   function serverFieldHTML() {
@@ -346,6 +389,7 @@
       "</select></div>" +
       backgroundFieldHTML() +
       serverFieldHTML() +
+      notifyFieldHTML() +
       '<div class="field"><label>نموذجك الخاص (اختياري)</label>' +
       '<div class="seg" id="preset-row">' +
       '<button type="button" data-preset="google">Google AI Studio</button>' +
@@ -416,6 +460,7 @@
     });
     wireBackgroundField();
     wireServerField();
+    wireNotifyField();
   }
 
   function openNotes() {

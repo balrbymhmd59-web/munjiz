@@ -427,6 +427,17 @@
     publishDirectory: publishDirectory,
     attachStore: (s) => { store = s; },
     uid: () => (currentUser ? currentUser.uid : ""),
+    /** اشتراك إشعارات الرد: بيتحفظ تحت مستند المستخدم وحده. "" = إلغاء. */
+    savePush: async (json) => {
+      try {
+        await ready();
+        if (!currentUser) return false;
+        const ref = userDoc().collection("profile").doc("push");
+        if (!json) { await ref.delete(); return true; }
+        await ref.set({ sub: String(json), at: Date.now() }, { merge: true });
+        return true;
+      } catch (e) { return false; }
+    },
     idToken: async (force) => {
       try {
         await ready();

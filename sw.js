@@ -19,6 +19,7 @@ const SHELL = [
   "agent.js",
   "bg.js",
   "srv.js",
+  "notify.js",
   "artifacts.js",
   "app.js",
   "manifest.webmanifest",
@@ -97,6 +98,26 @@ self.addEventListener("fetch", (event) => {
 /* ============================================================
    الإشعارات: ضغط الإشعار يفتح المحادثة بتاعته
    ============================================================ */
+
+/* ============================================================
+   إشعار الرد من السيرفر (Web Push) — نص عام بدون أي محتوى المحادثة
+   ============================================================ */
+
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = {}; }
+  const title = d.title || "Aeon";
+  const body = d.body || "خلص الرد";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: body,
+      icon: "icon-192.png",
+      badge: "favicon-32.png",
+      tag: "aeon-done",
+      data: d.data || {}
+    })
+  );
+});
 
 self.addEventListener("notificationclick", (event) => {
   const data = (event.notification && event.notification.data) || {};
