@@ -170,7 +170,7 @@
 
   function upsertAccount(list, p) {
     const out = (list || []).filter((a) => a.uid !== p.uid);
-    out.unshift({ uid: p.uid, name: p.name, email: p.email, picture: p.picture, lastAt: Date.now() });
+    out.unshift({ uid: p.uid, name: p.name, email: p.email, picture: p.picture, role: p.role || "member", lastAt: Date.now() });
     return out.slice(0, 8);
   }
 
