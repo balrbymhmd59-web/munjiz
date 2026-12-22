@@ -26,7 +26,9 @@
     const cloud = window.MunjizCloud;
     if (!cloud || !cloud.uid || !cloud.uid()) return false;
     const st = cloud.status ? cloud.status() : null;
-    return !!(st && st.status === "synced");
+    const s = st && st.status;
+    // «syncing» يعني فيه كتابة في الطريق — Firestore متصل، فده كافي
+    return s === "synced" || s === "syncing";
   }
 
   async function start(run) {
