@@ -244,16 +244,16 @@
       ? "الإشعارات مرفوضة من إعدادات المتصفح. افتح إعدادات الموقع وفعّلها."
       : st.perm === "unsupported"
       ? (st.webview
-        ? "الإشعارات مش متاحة جوّه نسخة الأندرويد. هنبلّغك جوّه التطبيق لما ترجع."
-        : "الإشعارات مش متاحة هنا. على آيفون: ثبّت التطبيق على الشاشة الرئيسية الأول.")
-      : "الإشعارات متوقفة. اضغط الزرار اللي تحت عشان تسمح بيها.";
+        ? "الإشعارات غير متاحة في نسخة الأندرويد. سنُخطرك داخل التطبيق عند عودتك."
+        : "الإشعارات غير متاحة هنا. على آيفون: ثبّت التطبيق على الشاشة الرئيسية أولًا.")
+      : "الإشعارات متوقفة. اضغط الزر أدناه للسماح بها.";
     return '<div class="field"><label>العمل في الخلفية</label>' +
       '<div class="seg" id="seg-bg">' +
       '<button data-bg="on" class="' + (on ? "on" : "") + '">مفعّل</button>' +
       '<button data-bg="off" class="' + (on ? "" : "on") + '">متوقف</button></div>' +
-      '<p class="hint">لو خرجت من التطبيق والرد لسه بيكتب، الشغل يكمّل والجواب يتحفظ أولًا بأول. لو أندرويد قفل التطبيق خالص من الذاكرة، الشغل بيقف وبيكمّل لوحده أول ما ترجع.</p>' +
+      '<p class="hint">إذا خرجت من التطبيق والرد قيد الكتابة، يستمر العمل ويُحفظ الجواب أولًا بأول. وإذا أغلق أندرويد التطبيق كليًا من الذاكرة، يتوقف العمل ويُكمل تلقائيًا عند عودتك.</p>' +
       '<button class="btn-check" id="bg-notify" style="margin-top:10px">' +
-      (st.perm === "granted" ? "جرّب الإشعار" : "تشغيل الإشعارات") + '</button>' +
+      (st.perm === "granted" ? "اختبر الإشعار" : "تشغيل الإشعارات") + '</button>' +
       '<p class="hint" id="bg-status">' + esc(permText) + '</p></div>';
   }
 
@@ -267,7 +267,7 @@
           const on = b.dataset.bg === "on";
           bg.setEnabled(on);
           seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-          toast(on ? "الشغل بيكمّل في الخلفية" : "العمل في الخلفية متوقف");
+          toast(on ? "يستمر العمل في الخلفية" : "العمل في الخلفية متوقف");
         });
       });
     }
@@ -278,18 +278,18 @@
       const st = bg.state();
       if (st.perm === "granted") {
         const r = await bg.test();
-        if (statusEl) statusEl.textContent = r === "sent" ? "اتبعت إشعار تجربة — شوف شريط الإشعارات." : "تعذّر إرسال الإشعار.";
+        if (statusEl) statusEl.textContent = r === "sent" ? "أُرسل إشعار تجريبي — راجع شريط الإشعارات." : "تعذّر إرسال الإشعار.";
         return;
       }
       const p = await bg.ask();
       if (statusEl) {
         statusEl.textContent = p === "granted"
-          ? "الإشعارات مفعّلة. هتلاقي إشعار لما الرد يخلص وانت بره التطبيق."
+          ? "الإشعارات مفعّلة. سيصلك إشعار عند اكتمال الرد وأنت خارج التطبيق."
           : p === "unsupported"
-          ? "الإشعارات مش متاحة في المتصفح ده."
+          ? "الإشعارات غير متاحة في هذا المتصفح."
           : "الإشعارات مرفوضة. تقدر تفعّلها من إعدادات الموقع في المتصفح.";
       }
-      if (p === "granted") { btn.textContent = "جرّب الإشعار"; toast("الإشعارات مفعّلة"); }
+      if (p === "granted") { btn.textContent = "اختبر الإشعار"; toast("الإشعارات مفعّلة"); }
     });
   }
 
@@ -302,7 +302,7 @@
       '<div class="seg" id="seg-srv">' +
       '<button data-srv="on" class="' + (on ? "on" : "") + '">مفعّل</button>' +
       '<button data-srv="off" class="' + (on ? "" : "on") + '">متوقف</button></div>' +
-      '<p class="hint">الشغل بيتم على السيرفر، فلو قفلت التطبيق خالص الرد بيكمّل والجواب بيوصل على حسابك. مفتاحك الشخصي ما بيخرجش من جهازك؛ السيرفر بيستخدم مفتاحه الخاص.</p></div>';
+      '<p class="hint">يُنفَّذ العمل على السيرفر، فإذا أغلقت التطبيق كليًا يستمر الرد ويصل الجواب إلى حسابك. مفتاحك الشخصي لا يخرج من جهازك؛ والسيرفر يستخدم مفتاحه الخاص.</p></div>';
   }
 
   function wireServerField() {
@@ -313,7 +313,7 @@
         const on = b.dataset.srv === "on";
         S.setSettings({ server: on });
         seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-        toast(on ? "الشغل هيتم على السيرفر" : "الشغل هيتم هنا في التطبيق");
+        toast(on ? "سيُنفَّذ العمل على السيرفر" : "سيُنفَّذ العمل هنا في التطبيق");
       });
     });
   }
@@ -606,13 +606,13 @@
     if (authState !== "in") { renderGate(); return null; }
     if (!online) { toast("الاستكمال يحتاج اتصالًا بالإنترنت"); return null; }
     const chat = run.chatId ? S.getChat(run.chatId) : null;
-    if (!chat) { toast("المحادثة دي مش موجودة"); return null; }
+    if (!chat) { toast("هذه المحادثة غير موجودة"); return null; }
     const started = window.MunjizAgent.resume(run, { hooks: makeHooks(chat) });
     if (!started) return null;
     activeRuns.set(run.id, started);
     if (location.hash !== "#/c/" + chat.id) location.hash = "#/c/" + chat.id;
     else renderChat(chat.id);
-    if (loud) toast("بكمّل من حيث وقف");
+    if (loud) toast("أُكمل من حيث توقّف");
     return started;
   }
 
@@ -649,7 +649,7 @@
     // واحد بس، الأحدث — عشان ما نفتحش شغل كتير من غير ما يطلب
     const r = list[list.length - 1];
     const started = resumeRun(r, false);
-    if (started) toast("كمّلت الشغل اللي كان شغال وانت برّه التطبيق");
+    if (started) toast("أكملتُ العمل الذي كان جاريًا وأنت خارج التطبيق");
   }
 
   /* ---------------- شاشة التشغيل ---------------- */
@@ -891,7 +891,7 @@
           pending.push(Object.assign({}, base, { kind: "text", text: text }));
         }
       } catch (e) {
-        toast("تعذّر قراءة «" + name + "». جرّب ملفًا نصيًا أو صورة أوضح.");
+        toast("تعذّر قراءة «" + name + "». جرّب ملفًا نصيًا أو صورة أكثر وضوحًا.");
       }
       renderAttachBar();
     }
@@ -1025,8 +1025,8 @@
       (steps ? '<div class="steps">' + steps + "</div>" : "") +
       answerBlock + artifactHTML(run) +
       (run.status === "interrupted"
-        ? '<button class="resume-btn" data-resume="' + run.id + '">كمّل من حيث توقّف</button>' +
-          '<p class="bg-note">اتقطع الشغل قبل ما يخلص (خروج من التطبيق أو قفل النظام). الجواب اللي اتكتب محفوظ.</p>'
+        ? '<button class="resume-btn" data-resume="' + run.id + '">أكمل من حيث توقّف</button>' +
+          '<p class="bg-note">انقطع العمل قبل اكتماله (خروج من التطبيق أو إغلاق النظام). والجواب المكتوب محفوظ.</p>'
         : "") +
       meta + "</div>";
   }
@@ -1040,9 +1040,9 @@
     const bgOn = !!(window.AeonBG && window.AeonBG.enabled());
     return '<div class="thinking"><span class="dots"><i></i><i></i><i></i></span><span>' + label +
       '</span>' + (run.server
-        ? '<span class="bg-chip" title="الشغل بيكمّل على السيرفر حتى لو قفلت التطبيق">على السيرفر</span>'
+        ? '<span class="bg-chip" title="يستمر العمل على السيرفر حتى لو أغلقت التطبيق">على السيرفر</span>'
         : bgOn
-        ? '<span class="bg-chip" title="الشغل بيكمّل لو خرجت من التطبيق">يكمّل في الخلفية</span>'
+        ? '<span class="bg-chip" title="يستمر العمل إذا خرجت من التطبيق">يستمر في الخلفية</span>'
         : "") +
       (run.server ? "" : '<button class="stop" data-stop="' + run.id + '">إيقاف</button>') + '</div>';
   }
@@ -1095,7 +1095,7 @@
       inviteYes.addEventListener("click", async () => {
         const p = await window.AeonBG.ask();
         S.setSettings({ notifyAsked: true });
-        toast(p === "granted" ? "الإشعارات مفعّلة" : "مفيش إشعارات — تقدر تفعّلها من الإعدادات");
+        toast(p === "granted" ? "الإشعارات مفعّلة" : "الإشعارات غير مفعّلة — يمكنك تفعيلها من الإعدادات");
         renderChat(chat.id);
       });
     }
@@ -1120,7 +1120,7 @@
     return '<div class="bg-invite">' +
       '<p>أخلّي Aeon يبعتلك إشعار لما الرد يخلص وانت بره التطبيق؟</p>' +
       '<div class="row"><button class="btn-check" id="bg-invite-yes">فعّل الإشعارات</button>' +
-      '<button class="bg-skip" id="bg-invite-no">مش دلوقتي</button></div></div>';
+      '<button class="bg-skip" id="bg-invite-no">ليس الآن</button></div></div>';
   }
 
   /* ---------------- التشغيلات ---------------- */
@@ -1401,7 +1401,7 @@
       '<div class="art-pane" data-pane="p"><iframe class="art-frame" data-art-frame="' + art.id +
         '" sandbox="allow-scripts allow-modals" title="' + esc(art.title) + '" loading="lazy"></iframe></div>' +
       '<div class="art-pane" data-pane="c" hidden><pre class="art-code" dir="ltr"><code>' + esc(art.code) + "</code></pre></div>" +
-      (art.truncated ? '<p class="art-warn">قد يكون الكود ناقصًا. جرّب «إعادة توليد» أو اطلب صفحة أبسط.</p>' : "") +
+      (art.truncated ? '<p class="art-warn">قد يكون الكود ناقصًا. جرّب «إعادة التوليد» أو اطلب صفحة أبسط.</p>' : "") +
       '<div class="art-actions">' +
         '<button type="button" data-art-full="' + art.id + '">' + ICON.expand + "ملء الشاشة</button>" +
         '<button type="button" data-art-edit="' + art.id + '">تعديل</button>' +
@@ -1615,7 +1615,7 @@
     "auth/invalid-email": "صيغة الإيميل غير صحيحة.",
     "auth/missing-password": "اكتب كلمة السر.",
     "auth/weak-password": "كلمة السر ضعيفة: ستة أحرف على الأقل.",
-    "auth/email-already-in-use": "الإيميل ده عليه حساب بالفعل — جرّب تسجيل الدخول.",
+    "auth/email-already-in-use": "هذا البريد مسجَّل بالفعل — جرّب تسجيل الدخول.",
     "auth/wrong-password": "كلمة السر غلط.",
     "auth/invalid-credential": "الإيميل أو كلمة السر غير صحيحة.",
     "auth/invalid-login-credentials": "الإيميل أو كلمة السر غير صحيحة.",
@@ -1630,7 +1630,7 @@
     const code = String((e && e.code) || "");
     if (AUTH_ERRORS[code]) return AUTH_ERRORS[code];
     if (/popup|operation-not-supported|disallowed|web-storage/i.test(code)) {
-      return "المتصفح منع نافذة جوجل. جرّب تسجيل الدخول بالإيميل.";
+      return "المتصفح منع نافذة جوجل. جرّب تسجيل الدخول بالبريد.";
     }
     if (/unauthorized-domain/i.test(code)) return "النطاق غير مصرّح به في Firebase.";
     if (/network/i.test(code)) return "لا يوجد اتصال بالإنترنت.";
@@ -1640,14 +1640,14 @@
   const accMode = { mode: "in", busy: false, error: "", notice: "" };
 
   /* ---------------- بوابة الدخول ----------------
-     التطبيق مايفتحش غير بحساب: مفيش محادثات ولا إعدادات ولا لوحة مؤسس
+     التطبيق لا يعمل بدون حساب: لا محادثات ولا إعدادات ولا لوحة مؤسس
      قبل تسجيل الدخول. أول دخول بينقل بيانات الجهاز للحساب. */
 
   const GOOGLE_BTN = '<button class="btn-google" id="acc-in">' + '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.5h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.6z"/><path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.6 2.4-6.4 0-11.8-3.7-13.7-9.8l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/></svg>' + "الدخول بحساب جوجل</button>";
 
   function authFormHTML(isIn, googleOk) {
     return '<div class="acc-hero">' + ICON.cloud + "</div>" +
-      '<h3 class="acc-h">' + (isIn ? "ادخل على حسابك" : "أنشئ حسابًا") + "</h3>" +
+      '<h3 class="acc-h">' + (isIn ? "سجّل الدخول إلى حسابك" : "أنشئ حسابًا") + "</h3>" +
       '<p class="acc-p">محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك، وتلاقيها على أي جهاز تدخل منه.</p>' +
       '<div class="acc-seg">' +
         '<button type="button" data-acc-mode="in" class="' + (isIn ? "on" : "") + '">تسجيل الدخول</button>' +
@@ -1719,10 +1719,10 @@
         '<div class="gate-brand">' + ICON.cloud + "</div>" +
         '<h1 class="gate-name">Aeon</h1>' +
         '<p class="gate-sub">' + (off
-          ? "محتاج اتصال بالإنترنت عشان تسجّل الدخول."
-          : "سجّل الدخول الأول — التطبيق مايفتحش غير بحساب.") + "</p>" +
+          ? "تحتاج اتصالًا بالإنترنت لتسجيل الدخول."
+          : "سجّل الدخول أولًا — لا يعمل التطبيق بدون حساب.") + "</p>" +
         '<div class="acc-card">' + authFormHTML(accMode.mode === "in", C && !C.isWebView()) + "</div>" +
-        (off ? '<button class="btn-wide" id="gate-retry">جرّب تاني</button>' : "") +
+        (off ? '<button class="btn-wide" id="gate-retry">أعد المحاولة</button>' : "") +
         '<p class="gate-foot">محادثاتك المحفوظة على الجهاز بتتنقل لحسابك أول ما تدخل.</p>' +
       "</section>";
 
@@ -1778,7 +1778,7 @@
           others.map((a) => '<div class="acc-row">' +
             (a.picture ? '<img src="' + esc(a.picture) + '" alt="">' : "") +
             "<span>" + esc(a.name) + "<small>" + esc(a.email) + "</small></span></div>").join("") +
-          '<p class="hint">للدخول بحساب آخر سجّل الخروج ثم ادخل بالإيميل أو بجوجل.</p></div>'
+          '<p class="hint">للدخول بحساب آخر، سجّل الخروج ثم سجّل الدخول بالبريد أو بجوجل.</p></div>'
         : "") +
       '<p class="hint" style="margin-top:18px">الخروج لا يمسح شيئًا: بياناتك تفضل في حسابك وفي نسخة الجهاز.</p>';
 
@@ -1851,7 +1851,7 @@
     try {
       await C.resetPassword(email);
       accMode.error = "";
-      accMode.notice = "بعتنالك إيميل فيه رابط تعيين كلمة سر جديدة. راجع صندوق الوارد (أو الـ spam).";
+      accMode.notice = "أرسلنا إلى بريدك رسالة تحتوي رابط تعيين كلمة سر جديدة. راجع صندوق الوارد (أو مجلد الرسائل المزعجة).";
       renderAccount();
     } catch (e) {
       accMode.error = authErrorText(e);
@@ -1899,7 +1899,7 @@
 
   function openFeedback() {
     if (!S.account().current) {
-      toast("سجّل الدخول الأول عشان الاقتراح يوصل");
+      toast("سجّل الدخول أولًا ليصل الاقتراح");
       location.hash = "#/account";
       return;
     }
@@ -1909,9 +1909,9 @@
         '<button type="button" data-fb="complaint">شكوى</button>' +
       "</div>" +
       '<div class="field" style="margin-top:16px"><label>التفاصيل</label>' +
-        '<textarea id="fb-text" rows="4" placeholder="اكتب اللي في دماغك — اقتراح لميزة، أو حاجة مضايقاك"></textarea></div>' +
+        '<textarea id="fb-text" rows="4" placeholder="اكتب ما في ذهنك — اقتراح لميزة، أو أمر يضايقك"></textarea></div>' +
       '<button class="btn-wide" id="fb-send">إرسال</button>' +
-      '<p class="hint" style="margin-top:14px;line-height:1.8">الرسالة بتوصل للمؤسس بس، ومعاها اسمك وإيميلك عشان يقدر يرد عليك.</p>');
+      '<p class="hint" style="margin-top:14px;line-height:1.8">تصل الرسالة إلى المؤسس فقط، ومعها اسمك وبريدك ليتمكن من الرد عليك.</p>');
 
     let kind = "suggestion";
     document.querySelectorAll("#fb-kind [data-fb]").forEach((b) => {
@@ -1934,7 +1934,7 @@
       } catch (e) {
         btn.disabled = false;
         btn.textContent = "إرسال";
-        toast("تعذّر الإرسال، جرّب تاني");
+        toast("تعذّر الإرسال، أعد المحاولة");
       }
     });
   }
@@ -1970,7 +1970,7 @@
               '<div class="adm-nums"><b>' + (Number(u.chats) || 0) + "</b><small>محادثة</small></div>" +
               '<div class="adm-when">' + esc(timeAgo(u.updatedAt)) + "</div>" +
             "</div>").join("") + "</div>"
-        : '<div class="adm-empty">لسه مفيش مستخدمين غيرك. أول ما حد يدخل بحساب هيظهر هنا.</div>') +
+        : '<div class="adm-empty">لا يوجد مستخدمون غيرك بعد. سيظهر هنا أول مستخدم يدخل بحساب.</div>') +
       '<h3 class="adm-h">الاقتراحات والشكاوى' +
         (unread ? '<span class="adm-badge">' + unread + " جديد</span>" : "") + "</h3>" +
       (feedback.length
@@ -1985,9 +1985,9 @@
               '<button class="btn-check" data-fb-read="' + esc(f.id) + '" data-fb-to="' + (f.read ? "unread" : "read") + '">' +
                 (f.read ? "رجّعها غير مقروءة" : "علّمها مقروءة") + "</button>" +
             "</div>").join("") + "</div>"
-        : '<div class="adm-empty">مفيش اقتراحات ولا شكاوى لسه.</div>') +
+        : '<div class="adm-empty">لا توجد اقتراحات أو شكاوى بعد.</div>') +
       '<p class="hint" style="margin:22px 16px 40px;text-align:center;line-height:1.8">' +
-        "الأرقام دي بتيجي من كل جهاز بيكتب عدّاداته في السحابة مع المزامنة. محتوى محادثات المستخدمين مش بيتقرأ هنا — عدّادات بس." +
+        "تأتي هذه الأرقام من كل جهاز يكتب عدّاداته في السحابة مع المزامنة. ومحتوى محادثات المستخدمين لا يُقرأ هنا — عدّادات فقط." +
       "</p>";
   }
 
@@ -2000,8 +2000,8 @@
       '<button class="round-btn" id="adm-refresh" aria-label="تحديث">' + ICON.refresh + "</button>";
 
     if (!isFounder()) {
-      view.innerHTML = '<section class="home"><p class="ask">الصفحة دي للمؤسس</p>' +
-        '<p class="hi" style="margin-top:10px;font-size:15px;line-height:1.9">ادخل بحساب المؤسس عشان تشوف إحصائيات التطبيق والاقتراحات.</p></section>';
+      view.innerHTML = '<section class="home"><p class="ask">هذه الصفحة للمؤسس</p>' +
+        '<p class="hi" style="margin-top:10px;font-size:15px;line-height:1.9">سجّل الدخول بحساب المؤسس لعرض إحصائيات التطبيق والاقتراحات.</p></section>';
       return;
     }
 
@@ -2017,7 +2017,7 @@
       catch (e) {
         if (btn) btn.disabled = false;
         body.innerHTML = '<div class="adm-empty" style="margin-top:24px">تعذّر تحميل البيانات (' +
-          esc(String((e && e.code) || "error")) + ").<br>لو دي أول مرة، انشر قواعد Firestore الجديدة بعدين اضغط «تحديث».</div>";
+          esc(String((e && e.code) || "error")) + ").<br>إذا كانت هذه أول مرة، فانشر قواعد Firestore الجديدة ثم اضغط «تحديث».</div>";
         return;
       }
       if (btn) btn.disabled = false;
@@ -2281,7 +2281,7 @@
       }
       if (info && info.away > 60000 && window.AeonBG.state().perm !== "granted") {
         const done = S.runs().filter((r) => r.status === "done" && Date.now() - (r.finishedAt || 0) < info.away + 5000);
-        if (done.length) toast("الرد اللي كان بيكتب خلص");
+        if (done.length) toast("اكتمل الرد الذي كان قيد الكتابة");
       }
     });
   }

@@ -9,7 +9,7 @@
      describe(): سطر عربي قصير بيشرح الأداة عملت إيه بمدخلاتها
    كل الأدوات شغالة من المتصفح نفسه، بدون مفاتيح وبدون سيرفر:
      - calc   : حساب رياضي (مفسّر آمن، مش eval)
-     - js     : تشغيل كود JS قصير في Web Worker مع مهلة 3 ثواني
+     - js     : تشغيل كود JS قصير في Web Worker مع مهلة ثلاث ثوانٍ
      - search : بحث ويب (DuckDuckGo عبر قارئ jina، وويكيبيديا كخطة بديلة)
      - fetch  : قراءة صفحة ويب كنص (قارئ jina)
      - notes  : سجل ملاحظات محلي (localStorage)
@@ -147,14 +147,14 @@
           }
           return FUNCS[name].apply(null, args);
         }
-        throw new Error("اسم مش معروف: " + name);
+        throw new Error("اسم غير معروف: " + name);
       }
       throw new Error("تعبير غير مكتمل");
     }
 
     const value = parseExpr();
     ws();
-    if (i < src.length) throw new Error("حاجة زيادة في التعبير: " + src.slice(i, i + 12));
+    if (i < src.length) throw new Error("عنصر زائد في التعبير: " + src.slice(i, i + 12));
     return value;
   }
 
@@ -411,7 +411,7 @@
         function: {
           name: "js",
           description:
-            "تشغيل كود JavaScript قصير في بيئة معزولة (Web Worker) مع مهلة 3 ثواني. مناسبة لمعالجة نصوص وأرقام وترتيب بيانات. اكتب تعبير واحد أو كود فيه return.",
+            "تشغيل كود JavaScript قصير في بيئة معزولة (Web Worker) مع مهلة ثلاث ثوانٍ. مناسبة لمعالجة نصوص وأرقام وترتيب بيانات. اكتب تعبير واحد أو كود فيه return.",
           parameters: {
             type: "object",
             properties: {
@@ -433,7 +433,7 @@
         type: "function",
         function: {
           name: "search",
-          description: "بحث في الويب عن معلومة حديثة أو حقيقة مش متأكد منها. بيرجّع عناوين وروابط ومقتطفات.",
+          description: "بحث في الويب عن معلومة حديثة أو حقيقة لم أتأكد منها. يعيد عناوين وروابط ومقتطفات.",
           parameters: {
             type: "object",
             properties: {
@@ -482,7 +482,7 @@
             type: "object",
             properties: {
               action: { type: "string", enum: ["save", "read", "clear"], description: "حفظ أو قراءة أو مسح" },
-              text: { type: "string", description: "النص اللي هيتحفظ (لازم مع save)" }
+              text: { type: "string", description: "النص الذي سيُحفظ (مطلوب مع save)" }
             },
             required: ["action"]
           }
@@ -520,7 +520,7 @@
     function: {
       name: "finish",
       description:
-        "إنهاء المهمة وتسليم الجواب النهائي للمستخدم. استخدمها لما تكون جمعت كل اللي محتاجه أو لما تتأكد إن الهدف مش ممكن.",
+        "إنهاء المهمة وتسليم الجواب النهائي للمستخدم. استخدمها عندما تكون قد جمعت كل ما تحتاجه أو تأكدت أن الهدف غير ممكن.",
       parameters: {
         type: "object",
         properties: {

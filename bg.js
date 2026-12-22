@@ -210,7 +210,7 @@
   async function test() {
     const p = await ask();
     if (p !== "granted") return p;
-    const ok = await notify("Aeon", "الإشعارات شغالة — ده اختبار.", { tag: "aeon-test" });
+    const ok = await notify("Aeon", "الإشعارات تعمل — هذا اختبار.", { tag: "aeon-test" });
     return ok ? "sent" : "failed";
   }
 
