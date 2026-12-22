@@ -1,0 +1,270 @@
+/* ============================================================
+   Aeon — سيرفر التنفيذ (Netlify Background Function)
+   ------------------------------------------------------------
+   بياخد التشغيل من التطبيق وبيخلّصه هنا، فلو المستخدم قفل
+   التطبيق خالص الشغل بيكمّل والجواب بيتكتب على حسابه.
+
+   المبادئ:
+   • مفتاح المستخدم بيعدّي في الذاكرة وقت التشغيل وبس — مفيش
+     تخزين ولا لوج.
+   • مفيش أي سر ثابت هنا: الكتابة في Firestore بتتم بتوكن
+     المستخدم نفسه، فقواعد الأمان بتاعته هي اللي بتحمي البيانات.
+   • نفس كود التطبيق (llm.js / tools.js / agent.js) هو اللي
+     بيشتغل هنا، فالجواب مش هيفرق عن اللي في المتصفح.
+   ============================================================ */
+
+const PROJECT = "munjiz-cfdc5";
+const WEBKEY = "AIzaSyAQZv64VtGUb2_xTAHeaWdMrSdNrK9L2rw";
+const SITE = "https://balrbymhmd59-web.github.io/munjiz/";
+const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT + "/databases/(default)/documents/users/";
+
+/* مفتاح السيرفر: من متغيّرات البيئة بس (Netlify env). لا يُكتب في الكود
+   ولا في الريبو ولا في اللوج، ومفتاح المستخدم الشخصي ما بيوصلش هنا أصلًا.
+   لو المتغيّر مش موجود، الشغل بيمشي على البوابة المجانية من غير أي مفتاح. */
+const SERVER_KEY = process.env.GEMINI_KEY || "";
+const SERVER_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const SERVER_BASE = process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com/v1beta/openai/";
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
+
+/* ---------------- Firestore REST ---------------- */
+
+function val(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === "string") return { stringValue: v };
+  if (typeof v === "boolean") return { booleanValue: v };
+  if (typeof v === "number") return Number.isFinite(v) ? { doubleValue: v } : { nullValue: null };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(val) } };
+  if (typeof v === "object") return { mapValue: { fields: fieldsOf(v) } };
+  return { nullValue: null };
+}
+
+function fieldsOf(obj) {
+  const out = {};
+  Object.keys(obj || {}).forEach(function (k) {
+    if (obj[k] !== undefined) out[k] = val(obj[k]);
+  });
+  return out;
+}
+
+async function patchDoc(uid, path, obj, token) {
+  const url = FS + encodeURIComponent(uid) + "/" + path + "?key=" + WEBKEY;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ fields: fieldsOf(obj) })
+  });
+  if (!res.ok) {
+    const t = await res.text();
+    throw new Error("fs_" + res.status + " " + t.slice(0, 160));
+  }
+}
+
+async function verifyToken(idToken) {
+  if (!idToken) return "";
+  const res = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + WEBKEY, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken: idToken })
+  });
+  if (!res.ok) return "";
+  const j = await res.json().catch(function () { return {}; });
+  return (j.users && j.users[0] && j.users[0].localId) || "";
+}
+
+/* ---------------- كود التطبيق (نفس الملفات) ---------------- */
+
+let APP = { at: 0, code: "" };
+
+async function appCode() {
+  if (APP.code && Date.now() - APP.at < 10 * 60 * 1000) return APP.code;
+  const files = ["tools.js", "llm.js", "agent.js"];
+  const parts = [];
+  for (const f of files) {
+    const r = await fetch(SITE + f + "?srv=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("app_fetch_failed " + f + " " + r.status);
+    let s = await r.text();
+    // السطر ده بتاع الاختبار من node — بنشيله عشان ما يلخبطش الموديول
+    s = s.replace(/if \(typeof module !== "undefined"\) module\.exports = api;/g, "");
+    parts.push(s);
+  }
+  APP = { at: Date.now(), code: parts.join("\n;\n") };
+  return APP.code;
+}
+
+/* ---------------- تشغيل ---------------- */
+
+const RUNS = new Map();   // runId → { run, ctrl }
+
+function makeStore(ctx) {
+  return {
+    settings: function () { return ctx.settings; },
+    memory: function () { return ctx.memory.map(function (t) { return { text: t }; }); },
+    addMemory: function (t) {
+      const s = String(t || "").replace(/\s+/g, " ").trim();
+      if (s.length < 3) return null;
+      ctx.memory.unshift(s.slice(0, 220));
+      if (ctx.memory.length > 20) ctx.memory.length = 20;
+      const item = { id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: s.slice(0, 220), at: Date.now() };
+      patchDoc(ctx.uid, "memory/" + item.id, item, ctx.token).catch(function () {});
+      return item;
+    },
+    notes: function () { return ctx.notes; },
+    addNote: function (t) { ctx.notes.unshift({ id: "n" + Date.now(), text: String(t), at: Date.now() }); },
+    clearNotes: function () { ctx.notes.length = 0; },
+    newRun: function () { return ctx.run; },
+    getRun: function () { return ctx.run; },
+    updateRun: function (id, patch) { return ctx.update(patch || {}); },
+    listFor: function () { return []; }
+  };
+}
+
+async function runOne(job) {
+  const run = {
+    id: job.runId,
+    chatId: job.chatId || null,
+    mode: "",
+    attachments: [],
+    goal: String(job.goal || ""),
+    status: "running",
+    plan: [],
+    steps: [],
+    answer: "",
+    answerDraft: "",
+    error: "",
+    model: "",
+    createdAt: Number(job.createdAt) || Date.now(),
+    finishedAt: 0,
+    totalMs: 0,
+    server: true,
+    serverState: "running",
+    updatedAt: Date.now()
+  };
+
+  let timer = null;
+  let writing = false;
+  let dirty = false;
+  let lastWrite = 0;
+
+  async function write() {
+    if (writing) { dirty = true; return; }
+    writing = true;
+    dirty = false;
+    lastWrite = Date.now();
+    try {
+      run.updatedAt = Date.now();
+      await patchDoc(job.uid, "runs/" + run.id, run, job.token);
+    } catch (e) {
+      /* لو الكتابة فشلت (توكن منتهي مثلًا) ما نوقفش الشغل */
+    } finally {
+      writing = false;
+      if (dirty) write();
+    }
+  }
+
+  function schedule(force) {
+    if (force) {
+      clearTimeout(timer);
+      timer = null;
+      return write();
+    }
+    if (timer) return;
+    const wait = Math.max(0, 800 - (Date.now() - lastWrite));
+    timer = setTimeout(function () { timer = null; write(); }, wait);
+  }
+
+  const ctx = {
+    uid: job.uid,
+    token: job.token,
+    run: run,
+    memory: Array.isArray(job.memory) ? job.memory.slice(0, 20).map(String) : [],
+    notes: [],
+    settings: {
+      quality: job.settings && job.settings.quality === "high" ? "high" : "fast",
+      maxSteps: Number(job.settings && job.settings.maxSteps) || 6,
+      apiBase: SERVER_KEY ? SERVER_BASE : "",
+      apiKey: SERVER_KEY,
+      apiModel: SERVER_KEY ? SERVER_MODEL : ""
+    },
+    update: function (patch) {
+      Object.assign(run, patch);
+      const finalish = ["done", "error", "stopped"].indexOf(run.status) >= 0;
+      schedule(finalish);
+      return run;
+    }
+  };
+
+  globalThis.window = globalThis;
+  globalThis.MunjizStore = makeStore(ctx);
+  const code = await appCode();
+  (new Function(code))();
+
+  await schedule(true);   // «مستلم» — التطبيق يعرف إن السيرفر بدأ
+
+  const finished = new Promise(function (resolve) {
+    const guard = setTimeout(resolve, 13 * 60 * 1000);
+    try {
+      const started = globalThis.MunjizAgent.start(run.goal, {
+        chatId: run.chatId,
+        hooks: {
+          onEnd: function () { clearTimeout(guard); resolve(); }
+        }
+      });
+      RUNS.set(run.id, { run: run, ctrl: started });
+    } catch (e) {
+      clearTimeout(guard);
+      run.status = "error";
+      run.answer = "تعذّر بدء التشغيل على السيرفر: " + ((e && e.message) || e);
+      run.finishedAt = Date.now();
+      resolve();
+    }
+  });
+
+  await finished;
+  run.serverState = "finished";
+  clearTimeout(timer);
+  await schedule(true);
+  RUNS.delete(run.id);
+}
+
+/* ---------------- نقطة الدخول ---------------- */
+
+exports.handler = async function (event) {
+  if (event.httpMethod === "OPTIONS") return { statusCode: 204, headers: CORS, body: "" };
+  // تسخين: التطبيق بينده عليه وهو بيفتح عشان أول رد ما يستناش بدء بارد
+  if (event.httpMethod === "GET") return { statusCode: 200, headers: CORS, body: "aeon-server ok" };
+  if (event.httpMethod !== "POST") return { statusCode: 405, headers: CORS, body: "method" };
+
+  let body = {};
+  try { body = JSON.parse(event.body || "{}"); } catch (e) { return { statusCode: 400, headers: CORS, body: "json" }; }
+
+  const uid = await verifyToken(body.idToken);
+  if (!uid || (body.uid && uid !== body.uid)) return { statusCode: 401, headers: CORS, body: "auth" };
+
+  if (body.stop) {
+    const hit = RUNS.get(String(body.stop));
+    if (hit && hit.ctrl && hit.ctrl.stop) { try { hit.ctrl.stop(); } catch (e) {} }
+    return { statusCode: 200, headers: CORS, body: "stopped" };
+  }
+
+  if (!body.runId || !body.goal) return { statusCode: 400, headers: CORS, body: "missing" };
+
+  try {
+    await runOne({
+      uid: uid,
+      token: body.idToken,
+      runId: String(body.runId),
+      chatId: body.chatId || null,
+      goal: String(body.goal),
+      createdAt: body.createdAt,
+      memory: body.memory,
+      settings: body.settings
+    });
+  } catch (e) {
+    return { statusCode: 500, headers: CORS, body: "run_failed " + ((e && e.message) || e) };
+  }
+  return { statusCode: 200, headers: CORS, body: "ok" };
+};

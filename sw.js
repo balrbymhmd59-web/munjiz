@@ -6,7 +6,7 @@
    نداءات الموديل والبحث بتروح للشبكة عادي — مفيش تخزين ليها.
    ============================================================ */
 
-const VERSION = "aeon-v24";
+const VERSION = "aeon-v25";
 const SHELL = [
   "./",
   "index.html",
@@ -18,6 +18,7 @@ const SHELL = [
   "llm.js",
   "agent.js",
   "bg.js",
+  "srv.js",
   "artifacts.js",
   "app.js",
   "manifest.webmanifest",

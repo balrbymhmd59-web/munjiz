@@ -426,6 +426,14 @@
     markFeedbackRead: markFeedbackRead,
     publishDirectory: publishDirectory,
     attachStore: (s) => { store = s; },
+    uid: () => (currentUser ? currentUser.uid : ""),
+    idToken: async (force) => {
+      try {
+        await ready();
+        if (!auth || !auth.currentUser) return "";
+        return await auth.currentUser.getIdToken(!!force);
+      } catch (e) { return ""; }
+    },
     queue: queue,
     pushNow: pushNow
   };

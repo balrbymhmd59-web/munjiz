@@ -293,6 +293,39 @@
     });
   }
 
+  /* ---------------- التنفيذ على السيرفر ---------------- */
+
+  function serverFieldHTML() {
+    const s = S.settings();
+    const on = s.server !== false;
+    return '<div class="field"><label>التنفيذ على السيرفر</label>' +
+      '<div class="seg" id="seg-srv">' +
+      '<button data-srv="on" class="' + (on ? "on" : "") + '">مفعّل</button>' +
+      '<button data-srv="off" class="' + (on ? "" : "on") + '">متوقف</button></div>' +
+      '<p class="hint">الشغل بيتم على السيرفر، فلو قفلت التطبيق خالص الرد بيكمّل والجواب بيوصل على حسابك. مفتاحك الشخصي ما بيخرجش من جهازك؛ السيرفر بيستخدم مفتاحه الخاص.</p></div>';
+  }
+
+  function wireServerField() {
+    const seg = document.getElementById("seg-srv");
+    if (!seg) return;
+    seg.querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => {
+        const on = b.dataset.srv === "on";
+        S.setSettings({ server: on });
+        seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+        toast(on ? "الشغل هيتم على السيرفر" : "الشغل هيتم هنا في التطبيق");
+      });
+    });
+  }
+
+  // لو السيرفر مش متاح أو وقع: نكمّل هنا في التطبيق زي الأول
+  function fallbackToLocal(run) {
+    if (!run || activeRuns.has(run.id)) return;
+    if (window.AeonSrv) window.AeonSrv.stop();
+    S.updateRun(run.id, { server: false, serverState: "", status: "interrupted", autoResume: false });
+    resumeRun(S.getRun(run.id), false);
+  }
+
   function openSettings() {
     const s = S.settings();
     openSheet("الإعدادات",
@@ -304,6 +337,7 @@
       [3, 4, 5, 6, 8].map((n) => '<option value="' + n + '"' + (Number(s.maxSteps) === n ? " selected" : "") + ">" + n + "</option>").join("") +
       "</select></div>" +
       backgroundFieldHTML() +
+      serverFieldHTML() +
       '<div class="field"><label>نموذجك الخاص (اختياري)</label>' +
       '<div class="seg" id="preset-row">' +
       '<button type="button" data-preset="google">Google AI Studio</button>' +
@@ -373,6 +407,7 @@
       toast("تم الحفظ");
     });
     wireBackgroundField();
+    wireServerField();
   }
 
   function openNotes() {
@@ -530,6 +565,26 @@
     renderAttachBar();
     if (location.hash !== "#/c/" + chat.id) location.hash = "#/c/" + chat.id;
 
+    // التنفيذ على السيرفر: الرد يكمّل حتى لو التطبيق اتقفل خالص
+    if (window.AeonSrv && window.AeonSrv.usable() && !atts.length && mode !== "artifact") {
+      const run = S.newRun(goal, chat.id, {});
+      S.updateRun(run.id, { server: true, serverState: "starting" });
+      renderChat(chat.id);
+      window.AeonSrv.start(run).then((ok) => {
+        if (!ok) { fallbackToLocal(run); return; }
+        window.AeonSrv.watch(run.id, (r) => {
+          refreshChat(chat.id);
+          // السيرفر وقع أو رجّع خطأ: نكمّل هنا من غير ما ياخد باله
+          if (r && r.status === "error" && !r.answer) fallbackToLocal(r);
+        });
+        setTimeout(() => {
+          const cur = S.getRun(run.id);
+          if (cur && cur.status === "running" && !cur.serverState) fallbackToLocal(cur);
+        }, 12000);
+      });
+      return;
+    }
+
     const hooks = makeHooks(chat);
     const started = window.MunjizAgent.start(goal, { chatId: chat.id, attachments: atts, mode: mode, hooks: hooks });
     activeRuns.set(started.run.id, started);
@@ -565,14 +620,19 @@
   // بنحفظ اللي اتكتب، وبنعلمها «متقطع»، والاستكمال يبقى أوتوماتيك
   // لو لسه فريش (آخر ساعتين).
   const RESUME_WINDOW = 2 * 60 * 60 * 1000;
+  const SERVER_WINDOW = 6 * 60 * 1000;   // سيرفر لسه شغال: ما نقاطعوش
   let autoResumeDone = false;
 
   function markInterrupted() {
     S.runs().forEach((r) => {
       if (r.status !== "running") return;
-      const fresh = Date.now() - (r.updatedAt || r.createdAt || 0) < RESUME_WINDOW;
+      const age = Date.now() - (r.updatedAt || r.createdAt || 0);
+      // تشغيل على السيرفر ولسه جديد: سيب السيرفر يخلّصه
+      if (r.server && age < SERVER_WINDOW) return;
+      const fresh = age < RESUME_WINDOW;
       S.updateRun(r.id, {
         status: "interrupted",
+        server: false,
         answer: r.answer || r.answerDraft || "",
         autoResume: fresh,
         finishedAt: r.finishedAt || Date.now()
@@ -979,10 +1039,12 @@
       : (run.steps.length && run.steps[run.steps.length - 1].status === "running" ? "ينفّذ…" : "يكتب الجواب…");
     const bgOn = !!(window.AeonBG && window.AeonBG.enabled());
     return '<div class="thinking"><span class="dots"><i></i><i></i><i></i></span><span>' + label +
-      '</span>' + (bgOn
+      '</span>' + (run.server
+        ? '<span class="bg-chip" title="الشغل بيكمّل على السيرفر حتى لو قفلت التطبيق">على السيرفر</span>'
+        : bgOn
         ? '<span class="bg-chip" title="الشغل بيكمّل لو خرجت من التطبيق">يكمّل في الخلفية</span>'
         : "") +
-      '<button class="stop" data-stop="' + run.id + '">إيقاف</button></div>';
+      (run.server ? "" : '<button class="stop" data-stop="' + run.id + '">إيقاف</button>') + '</div>';
   }
 
   /* ---------------- شاشة المحادثة ---------------- */
@@ -2189,12 +2251,28 @@
   // وبنعلّمها «متقطع»، والاستكمال بيحصل أوتوماتيك لما يرجع.
   markInterrupted();
 
+  // تسخين السيرفر + متابعة أي تشغيل شغال عليه
+  function watchServerRuns() {
+    if (!window.AeonSrv) return;
+    S.runs().forEach((r) => {
+      if (!r.server || r.status !== "running") return;
+      window.AeonSrv.watch(r.id, (cur) => {
+        const m = (location.hash || "").match(/^#\/c\/(.+)$/);
+        if (m && cur && cur.chatId === m[1]) renderChat(m[1]);
+      });
+    });
+  }
+  if (window.AeonSrv) window.AeonSrv.warm();
+  setTimeout(watchServerRuns, 800);
+
   // الرجوع للتطبيق: لو كان فيه تشغيل شغال ومفيش نبضة من فترة، يبقى اتجمّد
   if (window.AeonBG) {
     window.AeonBG.onVisible((info) => {
-      const stale = S.runs().filter((r) => r.status === "running" && !activeRuns.has(r.id));
+      const stale = S.runs().filter((r) => r.status === "running" && !activeRuns.has(r.id) &&
+        !(r.server && Date.now() - (r.updatedAt || r.createdAt || 0) < SERVER_WINDOW));
       if (stale.length) { stale.forEach((r) => { r.status = "interrupted"; r.autoResume = true; S.updateRun(r.id, { status: "interrupted", autoResume: true }); }); }
       autoResume();
+      watchServerRuns();
       const interrupted = S.runs().filter((r) => r.status === "interrupted");
       if (interrupted.length && !activeRuns.size) {
         // في تشغيل متقطع ومحتاج زرار «كمّل» — منعملش إشعار مزعج
@@ -2219,7 +2297,7 @@
     });
   }
 
-  window.addEventListener("online", () => { online = true; toast("عاد الاتصال"); route(); autoResume(); });
+  window.addEventListener("online", () => { online = true; toast("عاد الاتصال"); route(); autoResume(); if (window.AeonSrv) window.AeonSrv.warm(); watchServerRuns(); });
   window.addEventListener("offline", () => { online = false; toast("انقطع الاتصال"); route(); });
 
   window.MunjizApp = {
