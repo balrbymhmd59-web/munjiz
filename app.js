@@ -2067,6 +2067,7 @@
     C.onAuth((p) => {
       me = p || null;
       authState = p ? "in" : "out";
+      if (!p) { accMode.mode = "in"; accMode.error = ""; accMode.notice = ""; }
       route();
     });
     C.onStatus(() => {
