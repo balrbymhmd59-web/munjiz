@@ -190,6 +190,7 @@
   }
 
   function openMenu() {
+    if (authState !== "in") { renderGate(); return; }
     const dark = S.settings().theme === "dark";
     const stats = S.stats();
     openSheet("القائمة",
