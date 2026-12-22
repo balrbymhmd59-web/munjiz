@@ -63,6 +63,14 @@
 
   const STATUS = { running: "جارٍ", done: "مكتمل", stopped: "متوقف", error: "تعذّر", interrupted: "متقطع" };
 
+  /* صيغة العدد العربية: 3-10 جمع، وما عدا ذلك مفرد */
+  function arCount(n, few, one) {
+    const k = Math.abs(Number(n) || 0) % 100;
+    if (k >= 3 && k <= 10) return few;
+    if (k === 1) return one;
+    return one;
+  }
+
   /* ---------------- المظهر ---------------- */
 
   function applyTheme(theme) {
@@ -428,7 +436,7 @@
       "Aeon وكيل ذكي يعمل داخل المتصفح: يضع خطة، وينفّذها بأدوات حقيقية (حساب، بحث، قراءة صفحات، برمجة، ملاحظات)، ويعرض كل خطوة أثناء تنفيذها." +
       "<br><br>التطبيق بحساب: تسجّل بإيميل وكلمة سر، ومحادثاتك وذاكرتك تُحفظ على حسابك وتُزامَن بين أجهزتك، وتبقى منها نسخة على جهازك للعمل بلا إنترنت." +
       "<br><br>لا شيء يُرسل إلى أحد غير النموذج الذي يكتب الجواب. ولو مسحت بيانات المتصفح، دخولك بحسابك يُعيد محادثاتك، وفي القائمة نسخة احتياطية متى شئت." +
-      "<br><br>" + st.chats + " محادثة · " + st.memory + " حقيقة في الذاكرة · الإصدار 3.0</p>");
+      "<br><br>" + st.chats + " " + arCount(st.chats, "محادثات", "محادثة") + " · " + st.memory + " " + arCount(st.memory, "حقائق", "حقيقة") + " في الذاكرة · الإصدار 6.6</p>");
   }
 
   /* ---------------- الرئيسية ---------------- */
@@ -1134,7 +1142,7 @@
 
     const chats = S.chats();
     view.innerHTML = chats.length
-      ? '<div class="runs-title">' + chats.length + (chats.length === 1 ? " محادثة" : " محادثة") + "</div>" +
+      ? '<div class="runs-title">' + chats.length + " " + arCount(chats.length, "محادثات", "محادثة") + "</div>" +
         chats.map((c) => {
           const last = S.lastRun(c.id);
           const working = S.chatRuns(c.id).some((r) => r.status === "running");
@@ -1198,7 +1206,7 @@
     const st = S.stats();
     topbar.innerHTML =
       '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
-      '<div class="title"><b>البرمجة</b><span>' + st.snippets + " مقتطف · " + st.projects + " مشروع</span></div>" +
+      '<div class="title"><b>البرمجة</b><span>' + st.snippets + " " + arCount(st.snippets, "مقتطفات", "مقتطف") + " · " + st.projects + " " + arCount(st.projects, "مشاريع", "مشروع") + "</span></div>" +
       '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
     view.innerHTML =
@@ -2079,10 +2087,10 @@
     const st = S.stats();
     openSheet("نسخة احتياطية",
       '<p class="hint" style="margin:0 0 14px">' +
-      "المحادثات والذاكرة على جهازك وحده. إذا مسحت بيانات المتصفح أو أعدت تثبيت التطبيق اختفت، " +
-      "فخُذ نسخة بين الحين والآخر. النسخة ملف واحد فيه كل محادثاتك وذاكرتك وملاحظاتك — بلا مفتاح النموذج." +
+      "محادثاتك محفوظة على حسابك وعلى جهازك معًا. والنسخة الاحتياطية ملف واحد فيه كل محادثاتك وذاكرتك وملاحظاتك — بلا مفتاح النموذج — " +
+      "تأخذها متى شئت، وتستعيدها على أي جهاز." +
       "</p>" +
-      '<div class="mem-stat">' + st.chats + " محادثة · " + st.runs + " رسالة · " + st.memory + " حقيقة في الذاكرة</div>" +
+      '<div class="mem-stat">' + st.chats + " " + arCount(st.chats, "محادثات", "محادثة") + " · " + st.runs + " " + arCount(st.runs, "رسائل", "رسالة") + " · " + st.memory + " " + arCount(st.memory, "حقائق", "حقيقة") + " في الذاكرة</div>" +
       '<button class="btn-wide" id="bk-export" style="margin-top:14px">تنزيل النسخة</button>' +
       '<button class="btn-check" id="bk-import" style="margin-top:10px">استعادة بالدمج</button>' +
       '<button class="btn-check" id="bk-replace" style="margin-top:8px">استعادة كاملة (تحل محل الحالي)</button>');
@@ -2117,7 +2125,7 @@
             const res = S.importAll(JSON.parse(String(fr.result)), mode);
             closeSheet();
             route();
-            toast("تم الاستيراد: " + res.chats + " محادثة");
+            toast("تم الاستيراد: " + res.chats + " " + arCount(res.chats, "محادثات", "محادثة"));
           } catch (e) {
             toast("الملف غير صالح");
           }
