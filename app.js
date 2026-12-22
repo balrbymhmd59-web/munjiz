@@ -31,6 +31,8 @@
   let online = navigator.onLine;           // حالة الشبكة (بتتحدّث من أحداث المتصفح)
   let installPrompt = null;                // حدث تثبيت التطبيق (كروم/أندرويد)
   let installed = false;                   // اتثبّت خلاص؟
+  let authState = "pending";               // pending | in | out | offline — بوابة الدخول
+  let me = null;                           // بروفايل الحساب الحالي من Firebase
 
   /* ---------------- أدوات صغيرة ---------------- */
 
@@ -171,6 +173,7 @@
   /* ---------------- الشيت ---------------- */
 
   function openSheet(title, html) {
+    if (authState !== "in") { renderGate(); return; }
     sheetTitle.textContent = title;
     sheetBody.innerHTML = html;
     sheet.hidden = false;
@@ -432,6 +435,7 @@
   }
 
   function sendMessage(chatId) {
+    if (authState !== "in") { renderGate(); return; }
     let goal = String(goalInput.value || "").trim();
     if (goal.length < 2 && pending.length) goal = "اقرأ هذا المرفق وأخبرني بما فيه.";
     if (goal.length < 2) { toast("اكتب رسالة أولًا"); return; }
@@ -1416,7 +1420,105 @@
 
   const accMode = { mode: "in", busy: false, error: "", notice: "" };
 
+  /* ---------------- بوابة الدخول ----------------
+     التطبيق مايفتحش غير بحساب: مفيش محادثات ولا إعدادات ولا لوحة مؤسس
+     قبل تسجيل الدخول. أول دخول بينقل بيانات الجهاز للحساب. */
+
+  const GOOGLE_BTN = '<button class="btn-google" id="acc-in">' + '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.5h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.6z"/><path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.6 2.4-6.4 0-11.8-3.7-13.7-9.8l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/></svg>' + "الدخول بحساب جوجل</button>";
+
+  function authFormHTML(isIn, googleOk) {
+    return '<div class="acc-hero">' + ICON.cloud + "</div>" +
+      '<h3 class="acc-h">' + (isIn ? "ادخل على حسابك" : "أنشئ حسابًا") + "</h3>" +
+      '<p class="acc-p">محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك، وتلاقيها على أي جهاز تدخل منه.</p>' +
+      '<div class="acc-seg">' +
+        '<button type="button" data-acc-mode="in" class="' + (isIn ? "on" : "") + '">تسجيل الدخول</button>' +
+        '<button type="button" data-acc-mode="up" class="' + (!isIn ? "on" : "") + '">حساب جديد</button>' +
+      "</div>" +
+      (isIn ? "" : '<div class="field"><label>الاسم</label><input id="acc-name" autocomplete="name" placeholder="اسمك"></div>') +
+      '<div class="field"><label>الإيميل</label><input id="acc-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com"></div>' +
+      '<div class="field"><label>كلمة السر</label><input id="acc-pass" type="password" dir="ltr" autocomplete="' + (isIn ? "current-password" : "new-password") + '" placeholder="ستة أحرف على الأقل"></div>' +
+      (accMode.error ? '<p class="acc-err">' + esc(accMode.error) + "</p>" : "") +
+      (accMode.notice ? '<p class="acc-ok">' + esc(accMode.notice) + "</p>" : "") +
+      '<button class="btn-wide" id="acc-submit">' + (isIn ? "تسجيل الدخول" : "إنشاء الحساب") + "</button>" +
+      (isIn ? '<button class="btn-ghost acc-forgot" id="acc-forgot">نسيت كلمة السر؟</button>' : "") +
+      (googleOk ? '<div class="acc-or"><span>أو</span></div>' + GOOGLE_BTN : "");
+  }
+
+  function bindAuthForm() {
+    view.querySelectorAll("[data-acc-mode]").forEach((b) => {
+      b.addEventListener("click", () => {
+        accMode.mode = b.dataset.accMode;
+        accMode.error = "";
+        accMode.notice = "";
+        renderAuthScreen();
+      });
+    });
+
+    const submit = document.getElementById("acc-submit");
+    if (submit) submit.addEventListener("click", doEmailAuth);
+
+    const pass = document.getElementById("acc-pass");
+    if (pass) pass.addEventListener("keydown", (e) => { if (e.key === "Enter") doEmailAuth(); });
+    const mail = document.getElementById("acc-email");
+    if (mail) mail.addEventListener("keydown", (e) => { if (e.key === "Enter") doEmailAuth(); });
+
+    const forgot = document.getElementById("acc-forgot");
+    if (forgot) forgot.addEventListener("click", doForgotPassword);
+
+    const inBtn = document.getElementById("acc-in");
+    if (inBtn) inBtn.addEventListener("click", doSignIn);
+  }
+
+  function renderAuthScreen() {
+    if (authState === "in") renderAccount();
+    else renderGate();
+  }
+
+  /** شاشة الدخول الإجبارية: مفيش قائمة ولا رجوع ولا أي محتوى */
+  function renderGate() {
+    closeSheet();
+    composer.hidden = true;
+    const ab = document.getElementById("attach-bar");
+    if (ab) ab.hidden = true;
+    topbar.innerHTML = "";
+
+    if (authState === "pending") {
+      view.innerHTML =
+        '<section class="gate">' +
+          '<div class="gate-brand">' + ICON.cloud + "</div>" +
+          '<h1 class="gate-name">منجز</h1>' +
+          '<p class="gate-sub">جارٍ الفتح…</p>' +
+        "</section>";
+      return;
+    }
+
+    try { if (location.hash !== "#/account") history.replaceState(null, "", "#/account"); } catch (e) {}
+
+    const off = authState === "offline";
+    view.innerHTML =
+      '<section class="gate">' +
+        '<div class="gate-brand">' + ICON.cloud + "</div>" +
+        '<h1 class="gate-name">منجز</h1>' +
+        '<p class="gate-sub">' + (off
+          ? "محتاج اتصال بالإنترنت عشان تسجّل الدخول."
+          : "سجّل الدخول الأول — التطبيق مايفتحش غير بحساب.") + "</p>" +
+        '<div class="acc-card">' + authFormHTML(accMode.mode === "in", C && !C.isWebView()) + "</div>" +
+        (off ? '<button class="btn-wide" id="gate-retry">جرّب تاني</button>' : "") +
+        '<p class="gate-foot">محادثاتك المحفوظة على الجهاز بتتنقل لحسابك أول ما تدخل.</p>' +
+      "</section>";
+
+    bindAuthForm();
+
+    const retry = document.getElementById("gate-retry");
+    if (retry) retry.addEventListener("click", () => {
+      authState = "pending";
+      renderGate();
+      if (C) C.ready().then(() => {}).catch(() => { authState = "offline"; renderGate(); });
+    });
+  }
+
   function renderAccount() {
+    if (authState !== "in") { renderGate(); return; }
     composer.hidden = true;
     const acc = S.account();
     const me = acc.list.filter((a) => a.uid === acc.current)[0];
@@ -1444,31 +1546,8 @@
         '<button class="btn-check" id="acc-out" style="margin-top:10px">تسجيل الخروج</button>' +
       "</div>";
     } else {
-      const isIn = accMode.mode === "in";
-      const googleOk = C && !C.isWebView();
-      body = '<div class="acc-card">' +
-        '<div class="acc-hero">' + ICON.cloud + "</div>" +
-        '<h3 class="acc-h">' + (isIn ? "ادخل على حسابك" : "أنشئ حسابًا") + "</h3>" +
-        '<p class="acc-p">محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك، وتلاقيها على أي جهاز تدخل منه.</p>' +
-        '<div class="acc-seg">' +
-          '<button type="button" data-acc-mode="in" class="' + (isIn ? "on" : "") + '">تسجيل الدخول</button>' +
-          '<button type="button" data-acc-mode="up" class="' + (!isIn ? "on" : "") + '">حساب جديد</button>' +
-        "</div>" +
-        (isIn ? "" : '<div class="field"><label>الاسم</label><input id="acc-name" autocomplete="name" placeholder="اسمك"></div>') +
-        '<div class="field"><label>الإيميل</label><input id="acc-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com"></div>' +
-        '<div class="field"><label>كلمة السر</label><input id="acc-pass" type="password" dir="ltr" autocomplete="' + (isIn ? "current-password" : "new-password") + '" placeholder="ستة أحرف على الأقل"></div>' +
-        (accMode.error ? '<p class="acc-err">' + esc(accMode.error) + "</p>" : "") +
-        (accMode.notice ? '<p class="acc-ok">' + esc(accMode.notice) + "</p>" : "") +
-        '<button class="btn-wide" id="acc-submit">' + (isIn ? "تسجيل الدخول" : "إنشاء الحساب") + "</button>" +
-        (isIn ? '<button class="btn-ghost acc-forgot" id="acc-forgot">نسيت كلمة السر؟</button>' : "") +
-        (googleOk
-          ? '<div class="acc-or"><span>أو</span></div>' +
-            '<button class="btn-google" id="acc-in">' +
-              '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.5h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.6z"/><path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.6 2.4-6.4 0-11.8-3.7-13.7-9.8l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/></svg>' +
-              "الدخول بحساب جوجل</button>"
-          : "") +
-        '<button class="btn-ghost acc-skip" id="acc-skip">المتابعة بدون حساب</button>' +
-      "</div>";
+      // احتياطي: الشاشة دي مش بتظهر بعد بوابة الدخول
+      body = '<div class="acc-card">' + authFormHTML(accMode.mode === "in", C && !C.isWebView()) + "</div>";
     }
 
     view.innerHTML = body +
@@ -1486,28 +1565,7 @@
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
 
-    view.querySelectorAll("[data-acc-mode]").forEach((b) => {
-      b.addEventListener("click", () => {
-        accMode.mode = b.dataset.accMode;
-        accMode.error = "";
-        accMode.notice = "";
-        renderAccount();
-      });
-    });
-
-    const submit = document.getElementById("acc-submit");
-    if (submit) submit.addEventListener("click", doEmailAuth);
-
-    const pass = document.getElementById("acc-pass");
-    if (pass) pass.addEventListener("keydown", (e) => { if (e.key === "Enter") doEmailAuth(); });
-    const mail = document.getElementById("acc-email");
-    if (mail) mail.addEventListener("keydown", (e) => { if (e.key === "Enter") doEmailAuth(); });
-
-    const forgot = document.getElementById("acc-forgot");
-    if (forgot) forgot.addEventListener("click", doForgotPassword);
-
-    const inBtn = document.getElementById("acc-in");
-    if (inBtn) inBtn.addEventListener("click", doSignIn);
+    bindAuthForm();
 
     const adminBtn = document.getElementById("acc-admin");
     if (adminBtn) adminBtn.addEventListener("click", () => { location.hash = "#/admin"; });
@@ -1529,8 +1587,6 @@
       renderAccount();
     });
 
-    const skip = document.getElementById("acc-skip");
-    if (skip) skip.addEventListener("click", () => { location.hash = "#/new"; });
   }
 
   async function doEmailAuth() {
@@ -1557,6 +1613,7 @@
       accMode.error = "";
       accMode.notice = "";
       toast("أهلاً " + ((p && (p.name || p.email)) || ""));
+      authState = "in";
       location.hash = "#/new";
       route();
     } catch (e) {
@@ -1592,6 +1649,7 @@
       const p = await C.signIn();
       if (!p) return;
       toast("أهلاً " + (p.name || ""));
+      authState = "in";
       location.hash = "#/new";
       route();
     } catch (e) {
@@ -1907,6 +1965,7 @@
   /* ---------------- التوجيه ---------------- */
 
   function route() {
+    if (authState !== "in") { renderGate(); return; }
     const hash = location.hash || "#/new";
     if (hash.startsWith("#/c/")) { renderChat(hash.slice(4)); return; }
     if (hash.startsWith("#/run/")) {
@@ -2001,18 +2060,26 @@
   applyTheme(S.settings().theme);
   route();
 
-  /* الحساب: نستعيد الجلسة تلقائيًا لو دخل قبل كده */
+  /* الحساب: التطبيق مايفتحش غير بحساب. بنستعيد الجلسة، ولو مفيش حساب
+     بنقف على شاشة الدخول — مفيش وصول للمحادثات ولا الإعدادات. */
   if (C) {
     C.attachStore(S);
     C.onAuth((p) => {
-      const hash = location.hash || "#/new";
-      if (hash.startsWith("#/account") || hash.startsWith("#/new")) route();
+      me = p || null;
+      authState = p ? "in" : "out";
+      route();
     });
     C.onStatus(() => {
-      const hash = location.hash || "#/new";
-      if (hash.startsWith("#/account")) route();
+      if (authState === "in" && (location.hash || "").startsWith("#/account")) route();
     });
-    if (S.account().current) C.ready().catch(() => {});
+    C.whenAuth().catch(() => {
+      // SDK ماحمّلش (بلا إنترنت غالبًا): لو الجهاز عليه حساب مسجّل نكمل بالنسخة المحلية
+      authState = S.account().current ? "in" : "offline";
+      route();
+    });
+  } else {
+    authState = "out";
+    route();
   }
 
   // تسجيل الـ Service Worker (يخلي التطبيق يفتح بسرعة ومن غير إنترنت)

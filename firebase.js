@@ -36,6 +36,8 @@
 
   let loading = null, app = null, auth = null, db = null;
   let currentUser = null;
+  let authResolved = false;      // اتأكدنا من الجلسة (حساب أو مفيش)
+  const firstCbs = [];           // مستنيين أول تأكيد للجلسة
   let store = null;
   let uid = null;
   let unsubs = [];
@@ -95,6 +97,7 @@
     if (auth) return true;
     if (loading) return loading;
     loading = (async () => {
+      try {
       if (!window.firebase) {
         await loadScript(SDK + "firebase-app-compat.js");
         await loadScript(SDK + "firebase-auth-compat.js");
@@ -119,10 +122,30 @@
           if (store) store.signOut();
         }
         emitAuth(p);
+        markAuth();
       });
       return true;
+      } catch (e) {
+        loading = null;          // نجرب تاني بعدين (شبكة رجعت مثلًا)
+        throw e;
+      }
     })();
     return loading;
+  }
+
+  /** أول ما نعرف فيه حساب ولا لأ. بيرجع بروفايل الحساب أو null */
+  function whenAuth() {
+    return ready().then(() => new Promise((resolve) => {
+      if (authResolved) { resolve(profileOf(currentUser)); return; }
+      firstCbs.push(resolve);
+    }));
+  }
+
+  function markAuth() {
+    if (authResolved) return;
+    authResolved = true;
+    const p = profileOf(currentUser);
+    firstCbs.splice(0).forEach((f) => { try { f(p); } catch (e) {} });
   }
 
   /* ---------------- الدخول والخروج ---------------- */
@@ -391,6 +414,8 @@
     resetPassword: resetPassword,
     signOut: signOutNow,
     onAuth: onAuth,
+    whenAuth: whenAuth,
+    authResolved: () => authResolved,
     onStatus: onStatus,
     status: statusInfo,
     isWebView: isWebView,

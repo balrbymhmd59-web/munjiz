@@ -648,3 +648,15 @@ input, textarea, select { font-family: inherit; }
   background: var(--card); border: 1px solid var(--line); border-radius: 18px;
   font-size: 13px; color: var(--muted); line-height: 1.85; font-weight: 600;
 }
+
+/* ---------------- بوابة الدخول (قبل أي استخدام) ---------------- */
+.gate { max-width: 460px; margin: 0 auto; padding: 22px 18px 44px; }
+.gate-brand {
+  width: 64px; height: 64px; margin: 14px auto 14px;
+  display: grid; place-items: center;
+  border-radius: 20px; background: var(--accent-soft); color: var(--accent);
+}
+.gate-brand svg { width: 32px; height: 32px; }
+.gate-name { margin: 0 0 8px; font-size: 25px; font-weight: 900; text-align: center; letter-spacing: -.4px; }
+.gate-sub { margin: 0 0 20px; font-size: 13.5px; line-height: 1.9; color: var(--muted); text-align: center; font-weight: 600; }
+.gate-foot { margin: 16px 4px 0; font-size: 12.5px; line-height: 1.9; color: var(--dim); text-align: center; font-weight: 600; }
