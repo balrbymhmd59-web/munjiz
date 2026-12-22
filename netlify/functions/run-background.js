@@ -75,6 +75,31 @@ async function verifyToken(idToken) {
   return (j.users && j.users[0] && j.users[0].localId) || "";
 }
 
+/* ---------------- توافق الستريمنج مع جوجل ----------------
+   جوجل عبر بوابة OpenAI المتوافقة بتقفل الاتصال لو الرد اتأخر في الدالة
+   الخلفية، فبنحوّل طلب الستريمنج لمفتاح السيرفر لطلب عادي، وبنرجّع
+   النتيجة كأنها سطر ستريمنج واحد — نفس شكل اللي llm.js بيتوقعه. */
+
+const REAL_FETCH = globalThis.fetch;
+
+globalThis.fetch = async function (url, opts) {
+  try {
+    const u = typeof url === "string" ? url : (url && url.url) || "";
+    const isServerModel = SERVER_KEY && u.indexOf(SERVER_BASE.replace(/\/+$/, "")) === 0;
+    const body = opts && typeof opts.body === "string" ? opts.body : "";
+    if (isServerModel && body.indexOf('"stream":true') >= 0) {
+      const plain = body.replace('"stream":true', '"stream":false');
+      const res = await REAL_FETCH(url, Object.assign({}, opts, { body: plain }));
+      if (!res.ok) return res;
+      const j = await res.json();
+      const text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+      const sse = "data: " + JSON.stringify({ choices: [{ delta: { content: text } }] }) + "\n\ndata: [DONE]\n\n";
+      return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+  } catch (e) { /* نكمّل بالطلب الأصلي */ }
+  return REAL_FETCH(url, opts);
+};
+
 /* ---------------- كود التطبيق (نفس الملفات) ---------------- */
 
 let APP = { at: 0, code: "" };
