@@ -79,8 +79,21 @@
         audio.src = silentUrl();
       }
       const p = audio.play();
-      if (p && p.catch) p.catch(() => {});
-    } catch (e) {}
+      if (p && p.catch) p.catch(() => { retryOnGesture(); });
+    } catch (e) { retryOnGesture(); }
+  }
+
+  // لو المتصفح رفض التشغيل التلقائي، بنجرّب تاني عند أول لمسة
+  let retryBound = false;
+  function retryOnGesture() {
+    if (retryBound) return;
+    retryBound = true;
+    const retry = () => {
+      document.removeEventListener("pointerdown", retry, true);
+      retryBound = false;
+      if (running.size && enabled()) startAudio();
+    };
+    document.addEventListener("pointerdown", retry, true);
   }
 
   function stopAudio() {
@@ -211,6 +224,7 @@
       webview: isWebView(),
       hasSW: hasSW(),
       active: running.size,
+      audioPlaying: !!(audio && !audio.paused),
       frozenGap: frozenGap
     };
   }
