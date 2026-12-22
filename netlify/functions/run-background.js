@@ -22,6 +22,9 @@ const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT + "/databas
    ولا في الريبو ولا في اللوج، ومفتاح المستخدم الشخصي ما بيوصلش هنا أصلًا.
    لو المتغيّر مش موجود، الشغل بيمشي على البوابة المجانية من غير أي مفتاح. */
 const SERVER_KEY = process.env.GEMINI_KEY || "";
+/* المفتاح للمالك بس: أي حساب تاني بيمشي على البوابة المجانية زي الأول.
+   المقارنة بالـ uid المستقر اللي جاي من التوكن، مش بإيميل ولا بحقل قابل للتعديل. */
+const FOUNDER_UID = process.env.FOUNDER_UID || "gyPEFLNgkARr4CQ7zrGKhbygSpb2";
 const SERVER_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const SERVER_BASE = process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com/v1beta/openai/";
 const CORS = {
@@ -85,7 +88,7 @@ const REAL_FETCH = globalThis.fetch;
 globalThis.fetch = async function (url, opts) {
   try {
     const u = typeof url === "string" ? url : (url && url.url) || "";
-    const isServerModel = SERVER_KEY && u.indexOf(SERVER_BASE.replace(/\/+$/, "")) === 0;
+    const isServerModel = u.indexOf(SERVER_BASE.replace(/\/+$/, "")) === 0;
     const body = opts && typeof opts.body === "string" ? opts.body : "";
     if (isServerModel && body.indexOf('"stream":true') >= 0) {
       const plain = body.replace('"stream":true', '"stream":false');
@@ -201,6 +204,8 @@ async function runOne(job) {
     timer = setTimeout(function () { timer = null; write(); }, wait);
   }
 
+  const ownerKey = job.uid === FOUNDER_UID ? SERVER_KEY : "";
+
   const ctx = {
     uid: job.uid,
     token: job.token,
@@ -210,9 +215,9 @@ async function runOne(job) {
     settings: {
       quality: job.settings && job.settings.quality === "high" ? "high" : "fast",
       maxSteps: Number(job.settings && job.settings.maxSteps) || 6,
-      apiBase: SERVER_KEY ? SERVER_BASE : "",
-      apiKey: SERVER_KEY,
-      apiModel: SERVER_KEY ? SERVER_MODEL : ""
+      apiBase: ownerKey ? SERVER_BASE : "",
+      apiKey: ownerKey,
+      apiModel: ownerKey ? SERVER_MODEL : ""
     },
     update: function (patch) {
       Object.assign(run, patch);
