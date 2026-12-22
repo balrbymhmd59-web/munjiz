@@ -587,3 +587,14 @@ input, textarea, select { font-family: inherit; }
 .acc-row img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 .acc-row span { font-size: 13px; font-weight: 700; }
 .acc-row small { display: block; font-size: 11px; color: var(--dim); font-weight: 600; direction: ltr; }
+
+/* نموذج الدخول بالإيميل */
+.acc-seg { display: flex; gap: 2px; padding: 3px; background: var(--card); border-radius: 999px; margin: 0 0 16px; }
+.acc-seg button { flex: 1; font-size: 12.5px; font-weight: 800; color: var(--muted); padding: 8px; border-radius: 999px; }
+.acc-seg button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.acc-card .field { margin-bottom: 12px; }
+.acc-err { margin: 2px 0 12px; font-size: 12.5px; font-weight: 700; color: var(--danger); line-height: 1.75; }
+.acc-ok { margin: 2px 0 12px; font-size: 12.5px; font-weight: 700; color: var(--ok); line-height: 1.75; }
+.acc-or { display: flex; align-items: center; gap: 10px; margin: 16px 0; color: var(--dim); font-size: 11.5px; font-weight: 700; }
+.acc-or::before, .acc-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.acc-forgot { display: block; width: 100%; margin-top: 10px; padding: 10px; font-size: 12.5px; font-weight: 700; color: var(--muted); }

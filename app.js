@@ -1355,7 +1355,7 @@
   function accountLabel() {
     const acc = S.account();
     const me = acc.list.filter((a) => a.uid === acc.current)[0];
-    return me ? (me.name || me.email || "حساب جوجل") : "تسجيل الدخول";
+    return me ? (me.name || me.email || "حسابي") : "تسجيل الدخول";
   }
 
   function syncLabel() {
@@ -1368,75 +1368,192 @@
     return "على الجهاز";
   }
 
+  const AUTH_ERRORS = {
+    "auth/invalid-email": "صيغة الإيميل غير صحيحة.",
+    "auth/missing-password": "اكتب كلمة السر.",
+    "auth/weak-password": "كلمة السر ضعيفة: ستة أحرف على الأقل.",
+    "auth/email-already-in-use": "الإيميل ده عليه حساب بالفعل — جرّب تسجيل الدخول.",
+    "auth/wrong-password": "كلمة السر غلط.",
+    "auth/invalid-credential": "الإيميل أو كلمة السر غير صحيحة.",
+    "auth/invalid-login-credentials": "الإيميل أو كلمة السر غير صحيحة.",
+    "auth/user-not-found": "لا يوجد حساب بهذا الإيميل.",
+    "auth/too-many-requests": "محاولات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مجددًا.",
+    "auth/network-request-failed": "لا يوجد اتصال بالإنترنت.",
+    "auth/missing-email": "اكتب الإيميل أولًا.",
+    "auth/operation-not-allowed": "تسجيل الدخول بالإيميل غير مفعّل في المشروع."
+  };
+
+  function authErrorText(e) {
+    const code = String((e && e.code) || "");
+    if (AUTH_ERRORS[code]) return AUTH_ERRORS[code];
+    if (/popup|operation-not-supported|disallowed|web-storage/i.test(code)) {
+      return "المتصفح منع نافذة جوجل. جرّب تسجيل الدخول بالإيميل.";
+    }
+    if (/unauthorized-domain/i.test(code)) return "النطاق غير مصرّح به في Firebase.";
+    if (/network/i.test(code)) return "لا يوجد اتصال بالإنترنت.";
+    return "تعذّر إتمام العملية" + (code ? " (" + code.replace("auth/", "") + ")" : "") + ".";
+  }
+
+  const accMode = { mode: "in", busy: false, error: "", notice: "" };
+
   function renderAccount() {
     composer.hidden = true;
     const acc = S.account();
     const me = acc.list.filter((a) => a.uid === acc.current)[0];
     topbar.innerHTML =
       '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
-      '<div class="title"><b>الحساب</b><span>' + esc(me ? "متصل بحساب جوجل" : "بدون حساب") + "</span></div>" +
+      '<div class="title"><b>الحساب</b><span>' + esc(me ? "متصل" : "بدون حساب") + "</span></div>" +
       '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
     const others = acc.list.filter((a) => a.uid !== acc.current);
-    const signed = me
-      ? '<div class="acc-card">' +
-          '<div class="acc-me">' +
-            (me.picture ? '<img class="acc-avatar" src="' + esc(me.picture) + '" alt="">' : '<div class="acc-avatar ph">' + ICON.user + "</div>") +
-            '<div class="acc-id"><b>' + esc(me.name) + "</b><small>" + esc(me.email) + "</small></div>" +
-          "</div>" +
-          '<div class="acc-sync"><span class="dot ' + (syncLabel() === "متزامن" ? "ok" : "") + '"></span>' + esc(syncLabel()) + "</div>" +
-          '<button class="btn-wide" id="acc-sync">مزامنة الآن</button>' +
-          '<button class="btn-check" id="acc-out" style="margin-top:10px">تسجيل الخروج</button>' +
-        "</div>"
-      : '<div class="acc-card">' +
-          '<div class="acc-hero">' + ICON.cloud + "</div>" +
-          '<h3 class="acc-h">سجّل الدخول بحساب جوجل</h3>' +
-          '<p class="acc-p">محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك على جوجل، وتلاقيها على أي جهاز تدخل منه.</p>' +
-          '<button class="btn-google" id="acc-in">' +
-            '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.5h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.6z"/><path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.6 2.4-6.4 0-11.8-3.7-13.7-9.8l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/></svg>' +
-            "الدخول بحساب جوجل</button>" +
-          '<button class="btn-ghost acc-skip" id="acc-skip">المتابعة بدون حساب</button>' +
-        "</div>";
+    let body;
 
-    view.innerHTML = signed +
+    if (me) {
+      body = '<div class="acc-card">' +
+        '<div class="acc-me">' +
+          (me.picture ? '<img class="acc-avatar" src="' + esc(me.picture) + '" alt="">' : '<div class="acc-avatar ph">' + ICON.user + "</div>") +
+          '<div class="acc-id"><b>' + esc(me.name) + "</b><small>" + esc(me.email) + "</small></div>" +
+        "</div>" +
+        '<div class="acc-sync"><span class="dot ' + (syncLabel() === "متزامن" ? "ok" : "") + '"></span>' + esc(syncLabel()) + "</div>" +
+        '<button class="btn-wide" id="acc-sync">مزامنة الآن</button>' +
+        '<button class="btn-check" id="acc-out" style="margin-top:10px">تسجيل الخروج</button>' +
+      "</div>";
+    } else {
+      const isIn = accMode.mode === "in";
+      const googleOk = C && !C.isWebView();
+      body = '<div class="acc-card">' +
+        '<div class="acc-hero">' + ICON.cloud + "</div>" +
+        '<h3 class="acc-h">' + (isIn ? "ادخل على حسابك" : "أنشئ حسابًا") + "</h3>" +
+        '<p class="acc-p">محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك، وتلاقيها على أي جهاز تدخل منه.</p>' +
+        '<div class="acc-seg">' +
+          '<button type="button" data-acc-mode="in" class="' + (isIn ? "on" : "") + '">تسجيل الدخول</button>' +
+          '<button type="button" data-acc-mode="up" class="' + (!isIn ? "on" : "") + '">حساب جديد</button>' +
+        "</div>" +
+        (isIn ? "" : '<div class="field"><label>الاسم</label><input id="acc-name" autocomplete="name" placeholder="اسمك"></div>') +
+        '<div class="field"><label>الإيميل</label><input id="acc-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com"></div>' +
+        '<div class="field"><label>كلمة السر</label><input id="acc-pass" type="password" dir="ltr" autocomplete="' + (isIn ? "current-password" : "new-password") + '" placeholder="ستة أحرف على الأقل"></div>' +
+        (accMode.error ? '<p class="acc-err">' + esc(accMode.error) + "</p>" : "") +
+        (accMode.notice ? '<p class="acc-ok">' + esc(accMode.notice) + "</p>" : "") +
+        '<button class="btn-wide" id="acc-submit">' + (isIn ? "تسجيل الدخول" : "إنشاء الحساب") + "</button>" +
+        (isIn ? '<button class="btn-ghost acc-forgot" id="acc-forgot">نسيت كلمة السر؟</button>' : "") +
+        (googleOk
+          ? '<div class="acc-or"><span>أو</span></div>' +
+            '<button class="btn-google" id="acc-in">' +
+              '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v8.5h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.6z"/><path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.6 2.4-6.4 0-11.8-3.7-13.7-9.8l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/></svg>' +
+              "الدخول بحساب جوجل</button>"
+          : "") +
+        '<button class="btn-ghost acc-skip" id="acc-skip">المتابعة بدون حساب</button>' +
+      "</div>";
+    }
+
+    view.innerHTML = body +
       '<p class="acc-note">' + ICON.cloud +
-        "<span>محادثاتك محفوظة في حسابك على جوجل وتتزامن بين أجهزتك. نسخة محلية تفضل على الجهاز فيشتغل منجز بلا إنترنت، " +
+        "<span>محادثاتك محفوظة في حسابك على جوجل (Firestore) وتتزامن بين أجهزتك. نسخة محلية تفضل على الجهاز فيشتغل منجز بلا إنترنت، " +
         "و«نسخة احتياطية» في القائمة تنزّل كل شيء في ملف. مفتاح النموذج لا يُرفع إلى السحابة — يبقى على هذا الجهاز وحده.</span></p>" +
       (others.length
         ? '<div class="acc-others"><h4>حسابات دخلت من هذا الجهاز</h4>' +
           others.map((a) => '<div class="acc-row">' +
             (a.picture ? '<img src="' + esc(a.picture) + '" alt="">' : "") +
             "<span>" + esc(a.name) + "<small>" + esc(a.email) + "</small></span></div>").join("") +
-          '<p class="hint">للدخول بحساب آخر اضغط «الدخول بحساب جوجل» واختر الحساب.</p></div>'
+          '<p class="hint">للدخول بحساب آخر سجّل الخروج ثم ادخل بالإيميل أو بجوجل.</p></div>'
         : "") +
       '<p class="hint" style="margin-top:18px">الخروج لا يمسح شيئًا: بياناتك تفضل في حسابك وفي نسخة الجهاز.</p>';
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
+
+    view.querySelectorAll("[data-acc-mode]").forEach((b) => {
+      b.addEventListener("click", () => {
+        accMode.mode = b.dataset.accMode;
+        accMode.error = "";
+        accMode.notice = "";
+        renderAccount();
+      });
+    });
+
+    const submit = document.getElementById("acc-submit");
+    if (submit) submit.addEventListener("click", doEmailAuth);
+
+    const pass = document.getElementById("acc-pass");
+    if (pass) pass.addEventListener("keydown", (e) => { if (e.key === "Enter") doEmailAuth(); });
+    const mail = document.getElementById("acc-email");
+    if (mail) mail.addEventListener("keydown", (e) => { if (e.key === "Enter") doEmailAuth(); });
+
+    const forgot = document.getElementById("acc-forgot");
+    if (forgot) forgot.addEventListener("click", doForgotPassword);
+
     const inBtn = document.getElementById("acc-in");
     if (inBtn) inBtn.addEventListener("click", doSignIn);
+
     const outBtn = document.getElementById("acc-out");
     if (outBtn) outBtn.addEventListener("click", async () => {
-      if (!confirm("تسجيل الخروج؟ بياناتك تفضل في حسابك، والنسخة المحلية للحساب تفضل على الجهاز.")) return;
+      if (!confirm("تسجيل الخروج؟ بياناتك تفضل في حسابك، والنسخة المحلية تفضل على الجهاز.")) return;
       outBtn.disabled = true;
-      try {
-        await C.signOut();
-        toast("خرجت من الحساب");
-        route();
-      } catch (e) { outBtn.disabled = false; toast("تعذّر الخروج"); }
+      try { await C.signOut(); toast("خرجت من الحساب"); accMode.error = ""; route(); }
+      catch (e) { outBtn.disabled = false; toast("تعذّر الخروج"); }
     });
+
     const syncBtn = document.getElementById("acc-sync");
     if (syncBtn) syncBtn.addEventListener("click", async () => {
       syncBtn.disabled = true;
-      try {
-        S.syncAll();
-        await C.pushNow();
-        toast("تمت المزامنة");
-      } catch (e) { toast("تعذّرت المزامنة الآن"); }
+      try { S.syncAll(); await C.pushNow(); toast("تمت المزامنة"); }
+      catch (e) { toast("تعذّرت المزامنة الآن"); }
       syncBtn.disabled = false;
       renderAccount();
     });
+
     const skip = document.getElementById("acc-skip");
     if (skip) skip.addEventListener("click", () => { location.hash = "#/new"; });
+  }
+
+  async function doEmailAuth() {
+    if (!C || accMode.busy) return;
+    const emailEl = document.getElementById("acc-email");
+    const passEl = document.getElementById("acc-pass");
+    const nameEl = document.getElementById("acc-name");
+    const email = emailEl ? emailEl.value.trim() : "";
+    const pass = passEl ? passEl.value : "";
+    const name = nameEl ? nameEl.value.trim() : "";
+    const btn = document.getElementById("acc-submit");
+
+    if (!email) { accMode.error = "اكتب الإيميل."; renderAccount(); return; }
+    if (pass.length < 6) { accMode.error = "كلمة السر ستة أحرف على الأقل."; renderAccount(); return; }
+
+    accMode.busy = true;
+    accMode.error = "";
+    if (btn) { btn.disabled = true; btn.textContent = accMode.mode === "in" ? "جارٍ الدخول…" : "جارٍ الإنشاء…"; }
+    try {
+      const p = accMode.mode === "in"
+        ? await C.emailSignIn(email, pass)
+        : await C.emailSignUp(email, pass, name);
+      accMode.busy = false;
+      accMode.error = "";
+      accMode.notice = "";
+      toast("أهلاً " + ((p && (p.name || p.email)) || ""));
+      location.hash = "#/new";
+      route();
+    } catch (e) {
+      accMode.busy = false;
+      accMode.error = authErrorText(e);
+      renderAccount();
+      const em = document.getElementById("acc-email");
+      if (em) em.value = email;
+    }
+  }
+
+  async function doForgotPassword() {
+    const emailEl = document.getElementById("acc-email");
+    const email = emailEl ? emailEl.value.trim() : "";
+    if (!email) { accMode.error = "اكتب الإيميل الأول، وبعدين اضغط «نسيت كلمة السر»."; renderAccount(); return; }
+    try {
+      await C.resetPassword(email);
+      accMode.error = "";
+      accMode.notice = "بعتنالك إيميل فيه رابط تعيين كلمة سر جديدة. راجع صندوق الوارد (أو الـ spam).";
+      renderAccount();
+    } catch (e) {
+      accMode.error = authErrorText(e);
+      accMode.notice = "";
+      renderAccount();
+    }
   }
 
   async function doSignIn() {
@@ -1445,24 +1562,13 @@
     if (btn) { btn.disabled = true; btn.textContent = "جارٍ الدخول…"; }
     try {
       const p = await C.signIn();
-      if (!p) return; // تحويل كامل — الصفحة هترجع بعد الدخول
+      if (!p) return;
       toast("أهلاً " + (p.name || ""));
       location.hash = "#/new";
       route();
     } catch (e) {
-      const code = String((e && e.code) || "");
-      if (code === "cancelled") toast("أُلغي الدخول");
-      else if (/popup|operation-not-supported|disallowed|web-storage/i.test(code)) {
-        toast("المتصفح منع نافذة الدخول — جرّب من كروم");
-      } else if (/unauthorized-domain/.test(code)) {
-        toast("النطاق غير مصرّح به في Firebase");
-      } else if (/network/.test(code)) {
-        toast("لا يوجد اتصال بالإنترنت");
-      } else {
-        toast("تعذّر الدخول (" + code.replace("auth/", "") + ")");
-      }
-      const b = document.getElementById("acc-in");
-      if (b) { b.disabled = false; b.textContent = "الدخول بحساب جوجل"; }
+      accMode.error = authErrorText(e);
+      renderAccount();
     }
   }
 

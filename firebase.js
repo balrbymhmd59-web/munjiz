@@ -143,6 +143,31 @@
     }
   }
 
+  /* ---------------- الإيميل وكلمة السر ---------------- */
+
+  async function emailSignUp(email, password, name) {
+    await ready();
+    const cred = await auth.createUserWithEmailAndPassword(String(email || "").trim(), password);
+    if (name && cred && cred.user) {
+      try { await cred.user.updateProfile({ displayName: String(name).trim() }); } catch (e) {}
+    }
+    const p = profileOf(auth.currentUser);
+    if (p && store) store.signIn(p);
+    return p;
+  }
+
+  async function emailSignIn(email, password) {
+    await ready();
+    const cred = await auth.signInWithEmailAndPassword(String(email || "").trim(), password);
+    return profileOf(cred && cred.user);
+  }
+
+  async function resetPassword(email) {
+    await ready();
+    await auth.sendPasswordResetEmail(String(email || "").trim());
+    return true;
+  }
+
   async function signOutNow() {
     await ready();
     await auth.signOut();
@@ -269,6 +294,9 @@
     config: CONFIG,
     ready: ready,
     signIn: signIn,
+    emailSignUp: emailSignUp,
+    emailSignIn: emailSignIn,
+    resetPassword: resetPassword,
     signOut: signOutNow,
     onAuth: onAuth,
     onStatus: onStatus,
