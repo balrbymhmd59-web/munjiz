@@ -61,7 +61,7 @@
     return ms < 1000 ? ms + " م.ث" : (ms / 1000).toFixed(1) + " ث";
   };
 
-  const STATUS = { running: "جارٍ", done: "مكتمل", stopped: "متوقف", error: "تعذّر" };
+  const STATUS = { running: "جارٍ", done: "مكتمل", stopped: "متوقف", error: "تعذّر", interrupted: "متقطع" };
 
   /* ---------------- المظهر ---------------- */
 
@@ -232,6 +232,67 @@
     document.getElementById("m-about").addEventListener("click", openAbout);
   }
 
+  /* ---------------- العمل في الخلفية ---------------- */
+
+  function backgroundFieldHTML() {
+    const bg = window.AeonBG;
+    const on = bg ? bg.enabled() : true;
+    const st = bg ? bg.state() : { perm: "unsupported", webview: false };
+    const permText = st.perm === "granted"
+      ? "الإشعارات مفعّلة."
+      : st.perm === "denied"
+      ? "الإشعارات مرفوضة من إعدادات المتصفح. افتح إعدادات الموقع وفعّلها."
+      : st.perm === "unsupported"
+      ? (st.webview
+        ? "الإشعارات مش متاحة جوّه نسخة الأندرويد. هنبلّغك جوّه التطبيق لما ترجع."
+        : "الإشعارات مش متاحة هنا. على آيفون: ثبّت التطبيق على الشاشة الرئيسية الأول.")
+      : "الإشعارات متوقفة. اضغط الزرار اللي تحت عشان تسمح بيها.";
+    return '<div class="field"><label>العمل في الخلفية</label>' +
+      '<div class="seg" id="seg-bg">' +
+      '<button data-bg="on" class="' + (on ? "on" : "") + '">مفعّل</button>' +
+      '<button data-bg="off" class="' + (on ? "" : "on") + '">متوقف</button></div>' +
+      '<p class="hint">لو خرجت من التطبيق والرد لسه بيكتب، الشغل يكمّل والجواب يتحفظ أولًا بأول. لو أندرويد قفل التطبيق خالص من الذاكرة، الشغل بيقف وبيكمّل لوحده أول ما ترجع.</p>' +
+      '<button class="btn-check" id="bg-notify" style="margin-top:10px">' +
+      (st.perm === "granted" ? "جرّب الإشعار" : "تشغيل الإشعارات") + '</button>' +
+      '<p class="hint" id="bg-status">' + esc(permText) + '</p></div>';
+  }
+
+  function wireBackgroundField() {
+    const bg = window.AeonBG;
+    if (!bg) return;
+    const seg = document.getElementById("seg-bg");
+    if (seg) {
+      seg.querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => {
+          const on = b.dataset.bg === "on";
+          bg.setEnabled(on);
+          seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+          toast(on ? "الشغل بيكمّل في الخلفية" : "العمل في الخلفية متوقف");
+        });
+      });
+    }
+    const btn = document.getElementById("bg-notify");
+    const statusEl = document.getElementById("bg-status");
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      const st = bg.state();
+      if (st.perm === "granted") {
+        const r = await bg.test();
+        if (statusEl) statusEl.textContent = r === "sent" ? "اتبعت إشعار تجربة — شوف شريط الإشعارات." : "تعذّر إرسال الإشعار.";
+        return;
+      }
+      const p = await bg.ask();
+      if (statusEl) {
+        statusEl.textContent = p === "granted"
+          ? "الإشعارات مفعّلة. هتلاقي إشعار لما الرد يخلص وانت بره التطبيق."
+          : p === "unsupported"
+          ? "الإشعارات مش متاحة في المتصفح ده."
+          : "الإشعارات مرفوضة. تقدر تفعّلها من إعدادات الموقع في المتصفح.";
+      }
+      if (p === "granted") { btn.textContent = "جرّب الإشعار"; toast("الإشعارات مفعّلة"); }
+    });
+  }
+
   function openSettings() {
     const s = S.settings();
     openSheet("الإعدادات",
@@ -242,6 +303,7 @@
       '<div class="field"><label>أقصى عدد خطوات</label><select id="sel-steps">' +
       [3, 4, 5, 6, 8].map((n) => '<option value="' + n + '"' + (Number(s.maxSteps) === n ? " selected" : "") + ">" + n + "</option>").join("") +
       "</select></div>" +
+      backgroundFieldHTML() +
       '<div class="field"><label>نموذجك الخاص (اختياري)</label>' +
       '<div class="seg" id="preset-row">' +
       '<button type="button" data-preset="google">Google AI Studio</button>' +
@@ -310,6 +372,7 @@
       closeSheet();
       toast("تم الحفظ");
     });
+    wireBackgroundField();
   }
 
   function openNotes() {
@@ -413,8 +476,12 @@
       onPlan: () => refreshChat(chat.id),
       onStep: () => refreshChat(chat.id),
       onStepDone: () => refreshChat(chat.id),
+      onRun: (run) => {
+        if (window.AeonBG) window.AeonBG.begin(run.id);
+      },
       onAnswerStart: (run) => {
         live = { active: true, runId: run.id, text: "" };
+        if (window.AeonBG) window.AeonBG.begin(run.id);
         refreshChat(chat.id);
       },
       onAnswerDelta: (run, full) => {
@@ -430,6 +497,11 @@
       onEnd: (run) => {
         activeRuns.delete(run.id);
         live = { active: false, runId: "", text: "" };
+        if (window.AeonBG) {
+          window.AeonBG.end(run.id);
+          // إشعار لما يكون بره التطبيق — بيتبعت من الـ Service Worker
+          if (run.status !== "stopped") window.AeonBG.notifyDone(run);
+        }
         refreshChat(chat.id);
       }
     };
@@ -468,6 +540,56 @@
   function startRun(text) {
     if (text != null) goalInput.value = text;
     sendMessage(null);
+  }
+
+  /* ---------------- استكمال تشغيل اتقطع ---------------- */
+
+  // بيكمّل من آخر خطوة خلصت، والخطة متحفوظة زي ما هي
+  function resumeRun(run, loud) {
+    if (!run) return null;
+    if (activeRuns.has(run.id)) return null;
+    if (authState !== "in") { renderGate(); return null; }
+    if (!online) { toast("الاستكمال يحتاج اتصالًا بالإنترنت"); return null; }
+    const chat = run.chatId ? S.getChat(run.chatId) : null;
+    if (!chat) { toast("المحادثة دي مش موجودة"); return null; }
+    const started = window.MunjizAgent.resume(run, { hooks: makeHooks(chat) });
+    if (!started) return null;
+    activeRuns.set(run.id, started);
+    if (location.hash !== "#/c/" + chat.id) location.hash = "#/c/" + chat.id;
+    else renderChat(chat.id);
+    if (loud) toast("بكمّل من حيث وقف");
+    return started;
+  }
+
+  // تشغيلات اتقطعت (الصفحة اتقفلت أو النظام قتل التطبيق):
+  // بنحفظ اللي اتكتب، وبنعلمها «متقطع»، والاستكمال يبقى أوتوماتيك
+  // لو لسه فريش (آخر ساعتين).
+  const RESUME_WINDOW = 2 * 60 * 60 * 1000;
+  let autoResumeDone = false;
+
+  function markInterrupted() {
+    S.runs().forEach((r) => {
+      if (r.status !== "running") return;
+      const fresh = Date.now() - (r.updatedAt || r.createdAt || 0) < RESUME_WINDOW;
+      S.updateRun(r.id, {
+        status: "interrupted",
+        answer: r.answer || r.answerDraft || "",
+        autoResume: fresh,
+        finishedAt: r.finishedAt || Date.now()
+      });
+    });
+  }
+
+  function autoResume() {
+    if (autoResumeDone || authState !== "in" || !online) return;
+    autoResumeDone = true;
+    const list = S.runs().filter((r) => r.status === "interrupted" && r.autoResume &&
+      Date.now() - (r.updatedAt || r.createdAt || 0) < RESUME_WINDOW);
+    if (!list.length) return;
+    // واحد بس، الأحدث — عشان ما نفتحش شغل كتير من غير ما يطلب
+    const r = list[list.length - 1];
+    const started = resumeRun(r, false);
+    if (started) toast("كمّلت الشغل اللي كان شغال وانت برّه التطبيق");
   }
 
   /* ---------------- شاشة التشغيل ---------------- */
@@ -826,7 +948,7 @@
     const steps = (run.steps || []).map((s) => stepHTML(s, openSet)).join("");
     const running = run.status === "running";
     const streaming = live.active && live.runId === run.id && !run.answer;
-    const answerText = run.answer || (streaming ? live.text : "");
+    const answerText = run.answer || (streaming ? live.text : "") || (running ? run.answerDraft || "" : "");
     const answerBlock = answerText || streaming
       ? '<div class="answer"><div class="answer-text' + (streaming ? " streaming" : "") + '" id="answer-' + run.id + '">' +
         answerBody(answerText, !!run.artifact) + "</div></div>"
@@ -841,7 +963,12 @@
       attachmentsHTML(run) +
       '<div class="run-goal">' + esc(run.goal) + "</div>" +
       (steps ? '<div class="steps">' + steps + "</div>" : "") +
-      answerBlock + artifactHTML(run) + meta + "</div>";
+      answerBlock + artifactHTML(run) +
+      (run.status === "interrupted"
+        ? '<button class="resume-btn" data-resume="' + run.id + '">كمّل من حيث توقّف</button>' +
+          '<p class="bg-note">اتقطع الشغل قبل ما يخلص (خروج من التطبيق أو قفل النظام). الجواب اللي اتكتب محفوظ.</p>'
+        : "") +
+      meta + "</div>";
   }
 
   function thinkingHTML(run) {
@@ -850,8 +977,12 @@
       : !(run.plan && run.plan.length) && !run.steps.length
       ? "يضع الخطة…"
       : (run.steps.length && run.steps[run.steps.length - 1].status === "running" ? "ينفّذ…" : "يكتب الجواب…");
+    const bgOn = !!(window.AeonBG && window.AeonBG.enabled());
     return '<div class="thinking"><span class="dots"><i></i><i></i><i></i></span><span>' + label +
-      '</span><button class="stop" data-stop="' + run.id + '">إيقاف</button></div>';
+      '</span>' + (bgOn
+        ? '<span class="bg-chip" title="الشغل بيكمّل لو خرجت من التطبيق">يكمّل في الخلفية</span>'
+        : "") +
+      '<button class="stop" data-stop="' + run.id + '">إيقاف</button></div>';
   }
 
   /* ---------------- شاشة المحادثة ---------------- */
@@ -875,7 +1006,7 @@
       '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
     view.innerHTML = runs.length
-      ? runs.map(turnHTML).join("") + (running ? thinkingHTML(running) : "")
+      ? runs.map(turnHTML).join("") + (running ? thinkingHTML(running) : "") + bgInviteHTML()
       : '<p class="empty">اكتب أول رسالة في هذه المحادثة.</p>';
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
@@ -894,6 +1025,20 @@
         else toast("هذا التشغيل غير قائم الآن");
       });
     });
+    view.querySelectorAll("[data-resume]").forEach((btn) => {
+      btn.addEventListener("click", () => resumeRun(S.getRun(btn.dataset.resume), true));
+    });
+    const inviteYes = document.getElementById("bg-invite-yes");
+    if (inviteYes) {
+      inviteYes.addEventListener("click", async () => {
+        const p = await window.AeonBG.ask();
+        S.setSettings({ notifyAsked: true });
+        toast(p === "granted" ? "الإشعارات مفعّلة" : "مفيش إشعارات — تقدر تفعّلها من الإعدادات");
+        renderChat(chat.id);
+      });
+    }
+    const inviteNo = document.getElementById("bg-invite-no");
+    if (inviteNo) inviteNo.addEventListener("click", () => { S.setSettings({ notifyAsked: true }); renderChat(chat.id); });
 
     goalInput.placeholder = "أكمل المحادثة…";
     updateSendButton();
@@ -903,6 +1048,17 @@
   function refreshChat(chatId) {
     if (location.hash !== "#/c/" + chatId) return;
     renderChat(chatId);
+  }
+
+  // عرض خفيف مرة واحدة بس: تفعّل الإشعارات؟
+  function bgInviteHTML() {
+    if (!window.AeonBG) return "";
+    const st = window.AeonBG.state();
+    if (st.perm !== "default" || S.settings().notifyAsked) return "";
+    return '<div class="bg-invite">' +
+      '<p>أخلّي Aeon يبعتلك إشعار لما الرد يخلص وانت بره التطبيق؟</p>' +
+      '<div class="row"><button class="btn-check" id="bg-invite-yes">فعّل الإشعارات</button>' +
+      '<button class="bg-skip" id="bg-invite-no">مش دلوقتي</button></div></div>';
   }
 
   /* ---------------- التشغيلات ---------------- */
@@ -2029,18 +2185,41 @@
 
   window.addEventListener("hashchange", route);
 
-  // تشغيلات اتقطعت بسبب إغلاق الصفحة
-  S.runs().forEach((r) => {
-    if (r.status === "running") {
-      S.updateRun(r.id, {
-        status: "stopped",
-        answer: r.answer || "توقف هذا التشغيل قبل اكتماله. جرّب تشغيله مرة أخرى.",
-        finishedAt: r.finishedAt || Date.now()
-      });
-    }
-  });
+  // تشغيلات اتقطعت بسبب إغلاق الصفحة أو قفل النظام: بنحفظ اللي اتكتب
+  // وبنعلّمها «متقطع»، والاستكمال بيحصل أوتوماتيك لما يرجع.
+  markInterrupted();
 
-  window.addEventListener("online", () => { online = true; toast("عاد الاتصال"); route(); });
+  // الرجوع للتطبيق: لو كان فيه تشغيل شغال ومفيش نبضة من فترة، يبقى اتجمّد
+  if (window.AeonBG) {
+    window.AeonBG.onVisible((info) => {
+      const stale = S.runs().filter((r) => r.status === "running" && !activeRuns.has(r.id));
+      if (stale.length) { stale.forEach((r) => { r.status = "interrupted"; r.autoResume = true; S.updateRun(r.id, { status: "interrupted", autoResume: true }); }); }
+      autoResume();
+      const interrupted = S.runs().filter((r) => r.status === "interrupted");
+      if (interrupted.length && !activeRuns.size) {
+        // في تشغيل متقطع ومحتاج زرار «كمّل» — منعملش إشعار مزعج
+        const m = (location.hash || "").match(/^#\/c\/(.+)$/);
+        if (m) renderChat(m[1]);
+      }
+      if (info && info.away > 60000 && window.AeonBG.state().perm !== "granted") {
+        const done = S.runs().filter((r) => r.status === "done" && Date.now() - (r.finishedAt || 0) < info.away + 5000);
+        if (done.length) toast("الرد اللي كان بيكتب خلص");
+      }
+    });
+  }
+
+  // إشعار اتضغط: نفتح المحادثة بتاعته
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      const d = e.data || {};
+      if (d.type === "aeon-open" && d.chatId) {
+        if (authState === "in") location.hash = "#/c/" + d.chatId;
+        else route();
+      }
+    });
+  }
+
+  window.addEventListener("online", () => { online = true; toast("عاد الاتصال"); route(); autoResume(); });
   window.addEventListener("offline", () => { online = false; toast("انقطع الاتصال"); route(); });
 
   window.MunjizApp = {
@@ -2070,6 +2249,7 @@
       authState = p ? "in" : "out";
       if (!p) { accMode.mode = "in"; accMode.error = ""; accMode.notice = ""; }
       route();
+      if (p) autoResume();
     });
     C.onStatus(() => {
       if (authState === "in" && (location.hash || "").startsWith("#/account")) route();

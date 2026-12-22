@@ -1,5 +1,5 @@
 /* ============================================================
-   Aeon — حلقة التنفيذ (نسخة 4: مرفقات + وضع برمجة)
+   Aeon — حلقة التنفيذ (نسخة 5: مرفقات + وضع برمجة + خلفية)
    ------------------------------------------------------------
    ثلاثة مسارات:
      1) مرفقات (صورة/ملف): جواب مباشر عن المرفق، بلا خطة ولا أدوات.
@@ -8,40 +8,47 @@
      3) الهدف العادي: خطة (خطوة لـ5) → تنفيذ الخطوات، والمستقلة
         منها بالتوازي → جواب نهائي بالستريمنج.
    بعد كل جواب (غير البرمجة) بيتحدّث ملف الذاكرة في الخلفية.
+
+   جديد في النسخة 5: «الاستكمال». كل تشغيل بيتحفظ أولًا بأول
+   (answerDraft + الخطوات). لو الصفحة اتجمّدت أو قُتلت، resume()
+   بيكمّل من آخر خطوة بدل ما يبدأ من الأول.
    ============================================================ */
 
 (function () {
   const S = () => window.MunjizStore;
 
-  function persist(run) { S().updateRun(run.id, {}); }
-
   /**
-   * start(goal, opts)
-   *   opts.chatId        — المحادثة
-   *   opts.attachments   — مرفقات [{id,name,kind,text,dataUrl,size}]
-   *   opts.mode          — "code" لوضع البرمجة
-   *   opts.code / lang / extra — بيانات وضع البرمجة
-   *   opts.hooks         — onRun, onPlan, onStep, onStepDone, onAnswerStart,
-   *                        onAnswerDelta, onAnswerReset, onEnd, onMemory
+   * launch(run, opts, isResume)
+   *   يشغّل الحلقة على تشغيل موجود (جديد أو متوقّف).
    */
-  function start(goal, opts) {
+  function launch(run, opts, isResume) {
     const o = opts || {};
     const H = o.hooks || {};
     const store = S();
-    const extra = {
-      attachments: Array.isArray(o.attachments) ? o.attachments : [],
-      mode: o.mode || "",
-      code: o.code || "",
-      lang: o.lang || "",
-      note: o.extra || ""
-    };
-    const run = store.newRun(String(goal || "").trim(), o.chatId || null, extra);
     const ac = new AbortController();
     const ctrl = { stopped: false, signal: ac.signal, abort() { ctrl.stopped = true; try { ac.abort(); } catch (e) {} } };
     const emit = (name, a, b) => { try { if (H[name]) H[name](a, b); } catch (e) {} };
-    const t0 = Date.now();
+    const t0 = Date.now() - (Number(run.totalMs) || 0);
+
+    const save = (patch) => {
+      const p = Object.assign({}, patch || {}, { updatedAt: Date.now() });
+      return store.updateRun(run.id, p);
+    };
+
+    // حفظ الجواب أولًا بأول — مش كل حرف، مرة كل ثانية وشوية
+    let lastSave = 0;
+    const saveDraft = (full, force) => {
+      const now = Date.now();
+      if (!force && now - lastSave < 1200) return;
+      lastSave = now;
+      save({ answerDraft: String(full || "") });
+    };
+    const delta = (chunk, full) => { saveDraft(full); emit("onAnswerDelta", run, full); };
 
     (async function loop() {
+      run.status = "running";
+      run.error = "";
+      save({ status: "running", error: "" });
       emit("onRun", run);
       try {
         const memory = store.memory().map((m) => m.text).slice(0, 20);
@@ -53,27 +60,36 @@
           const res = run.mode === "artifact"
             ? await window.MunjizLLM.artifactAnswer(
                 { goal: run.goal, memory: memory }, ctrl,
-                (chunk, full) => emit("onAnswerDelta", run, full),
-                () => emit("onAnswerReset", run))
+                delta, () => emit("onAnswerReset", run))
             : run.mode === "code"
             ? await window.MunjizLLM.codeAnswer(
                 { goal: run.goal, code: run.code, lang: run.lang, extra: run.note }, ctrl,
-                (chunk, full) => emit("onAnswerDelta", run, full))
+                delta)
             : await window.MunjizLLM.answerWithAttachments(
                 { goal: run.goal, attachments: run.attachments }, ctrl,
-                (chunk, full) => emit("onAnswerDelta", run, full));
+                delta);
           run.answer = res.text;
           run.model = res.model;
+          saveDraft(run.answer, true);
         } else {
-          /* ---------- 1) الخطة ---------- */
-          const plan = await window.MunjizLLM.plan(run.goal, ctrl, memory);
-          if (ctrl.stopped) throw new Error("stopped");
-          run.model = plan.model || "";
+          /* ---------- 1) الخطة (تتخطّى لو بنكمّل) ---------- */
+          if (!(isResume && run.plan && run.plan.length)) {
+            const plan = await window.MunjizLLM.plan(run.goal, ctrl, memory);
+            if (ctrl.stopped) throw new Error("stopped");
+            run.model = plan.model || "";
 
-          const cap = Math.max(1, Math.min(8, Number(store.settings().maxSteps) || 6));
-          run.plan = plan.steps.slice(0, cap);
-          persist(run);
-          emit("onPlan", run);
+            const cap = Math.max(1, Math.min(8, Number(store.settings().maxSteps) || 6));
+            run.plan = plan.steps.slice(0, cap);
+            run.steps = [];
+            save({ plan: run.plan, steps: run.steps, model: run.model });
+            emit("onPlan", run);
+          } else {
+            // نكمّل: أي خطوة كانت شغالة وقت التوقف تتشال عشان تتعاد
+            const arr = (run.steps || []).slice();
+            while (arr.length && arr[arr.length - 1].status === "running") arr.pop();
+            run.steps = arr;
+            save({ steps: run.steps });
+          }
 
           /* ---------- 2) تنفيذ الخطوات ---------- */
           const runStep = async (stepDef) => {
@@ -107,7 +123,7 @@
               ms: 0
             };
             run.steps.push(step);
-            persist(run);
+            save({ steps: run.steps });
             emit("onStep", run, step);
 
             const st = Date.now();
@@ -118,14 +134,14 @@
             step.ok = !!res.ok;
             step.result = String(res.text || "");
             step.status = res.ok ? "done" : "failed";
-            persist(run);
+            save({ steps: run.steps });
             emit("onStepDone", run, step);
             return step;
           };
 
-          let adaptations = 0;
+          let adaptations = Number(run.adaptations) || 0;
           const steps = run.plan;
-          let i = 0;
+          let i = Math.min((run.steps || []).length, steps.length);
           while (i < steps.length) {
             if (ctrl.stopped) throw new Error("stopped");
 
@@ -146,6 +162,8 @@
 
             if (done && !done.ok && adaptations < 2) {
               adaptations++;
+              run.adaptations = adaptations;
+              save({ adaptations: adaptations });
               const fix = await window.MunjizLLM.adapt(
                 { goal: run.goal, plan: run.plan, steps: run.steps, failed: { tool: done.tool, args: done.args, error: done.result } },
                 ctrl
@@ -164,7 +182,7 @@
             const res = await window.MunjizLLM.answer(
               { goal: run.goal, plan: run.plan, steps: run.steps, memory: memory },
               ctrl,
-              (chunk, full) => emit("onAnswerDelta", run, full),
+              delta,
               () => emit("onAnswerReset", run)
             );
             run.answer = res.text;
@@ -181,7 +199,7 @@
         if (ctrl.stopped && !run.answer) run.answer = "تم إيقاف التشغيل.";
         run.totalMs = Date.now() - t0;
         run.finishedAt = Date.now();
-        persist(run);
+        save({ status: run.status, answer: run.answer, artifact: run.artifact, totalMs: run.totalMs, finishedAt: run.finishedAt, answerDraft: "" });
         emit("onEnd", run);
 
         /* ---------- 4) الذاكرة (في الخلفية) ---------- */
@@ -205,12 +223,47 @@
         }
         run.totalMs = Date.now() - t0;
         run.finishedAt = Date.now();
-        persist(run);
+        save({ status: run.status, answer: run.answer, totalMs: run.totalMs, finishedAt: run.finishedAt, answerDraft: "" });
         emit("onEnd", run);
       }
     })();
 
     return { run: run, stop: ctrl.abort };
+  }
+
+  /**
+   * start(goal, opts)
+   *   opts.chatId        — المحادثة
+   *   opts.attachments   — مرفقات [{id,name,kind,text,dataUrl,size}]
+   *   opts.mode          — "code" لوضع البرمجة
+   *   opts.code / lang / extra — بيانات وضع البرمجة
+   *   opts.hooks         — onRun, onPlan, onStep, onStepDone, onAnswerStart,
+   *                        onAnswerDelta, onAnswerReset, onEnd, onMemory
+   */
+  function start(goal, opts) {
+    const o = opts || {};
+    const store = S();
+    const extra = {
+      attachments: Array.isArray(o.attachments) ? o.attachments : [],
+      mode: o.mode || "",
+      code: o.code || "",
+      lang: o.lang || "",
+      note: o.extra || ""
+    };
+    const run = store.newRun(String(goal || "").trim(), o.chatId || null, extra);
+    return launch(run, o, false);
+  }
+
+  /**
+   * resume(run, opts) — يكمّل تشغيل اتقطع (خلفية/إغلاق/قتل النظام)
+   * بيكمّل من آخر خطوة خلصت، ولو الخطة لسه موجودة ما يعيدهاش.
+   */
+  function resume(run, opts) {
+    if (!run) return null;
+    const store = S();
+    const fresh = store.getRun(run.id) || run;
+    if (fresh.status === "running") return { run: fresh, stop: function () {} };
+    return launch(fresh, opts || {}, true);
   }
 
   function friendlyError(e) {
@@ -228,8 +281,11 @@
     if (/plan_failed|answer_failed|HTTP 429|all_models/i.test(msg)) {
       return "النموذج المجاني لا يستجيب الآن، ربما بلغنا حد الاستخدام في الساعة. انتظر دقيقة ثم أعد المحاولة.";
     }
+    if (/aborted|network|Failed to fetch|Load failed/i.test(msg)) {
+      return "انقطع الاتصال أثناء الرد. اضغط «كمّل من حيث توقّف» وأنا أكمّل.";
+    }
     return "حدث خطأ أثناء التشغيل: " + msg.slice(0, 120);
   }
 
-  window.MunjizAgent = { start: start };
+  window.MunjizAgent = { start: start, resume: resume };
 })();

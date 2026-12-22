@@ -6,7 +6,7 @@
    نداءات الموديل والبحث بتروح للشبكة عادي — مفيش تخزين ليها.
    ============================================================ */
 
-const VERSION = "aeon-v23";
+const VERSION = "aeon-v24";
 const SHELL = [
   "./",
   "index.html",
@@ -17,6 +17,7 @@ const SHELL = [
   "tools.js",
   "llm.js",
   "agent.js",
+  "bg.js",
   "artifacts.js",
   "app.js",
   "manifest.webmanifest",
@@ -89,5 +90,28 @@ self.addEventListener("fetch", (event) => {
   // الصور والأيقونات: من الكاش الأول
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then(refresh).catch(() => hit))
+  );
+});
+
+/* ============================================================
+   الإشعارات: ضغط الإشعار يفتح المحادثة بتاعته
+   ============================================================ */
+
+self.addEventListener("notificationclick", (event) => {
+  const data = (event.notification && event.notification.data) || {};
+  const target = data.url || "./";
+  try { event.notification.close(); } catch (e) {}
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if ("focus" in c) {
+          try { c.postMessage({ type: "aeon-open", runId: data.runId || "", chatId: data.chatId || "" }); } catch (e) {}
+          return c.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target);
+      return null;
+    })
   );
 });
