@@ -26,6 +26,14 @@
   const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
   const COLLS = ["chats", "runs", "memory", "snippets", "projects", "artifacts"];
 
+  /* المؤسس: الإيميل هنا هو مفتاح الدور نفسه، مش خانة في قاعدة بيانات
+     ممكن حد يعدّلها. أي حساب بالإيميل ده بيبقى مؤسسًا بمجرد ما يدخل. */
+  const FOUNDERS = ["balrbymhmd59@gmail.com"];
+  function roleOf(u) {
+    const email = String((u && u.email) || "").toLowerCase().trim();
+    return FOUNDERS.indexOf(email) >= 0 ? "founder" : "member";
+  }
+
   let loading = null, app = null, auth = null, db = null;
   let currentUser = null;
   let store = null;
@@ -59,7 +67,8 @@
       uid: u.uid,
       name: u.displayName || (u.email || "").split("@")[0] || "حساب جوجل",
       email: u.email || "",
-      picture: u.photoURL || ""
+      picture: u.photoURL || "",
+      role: roleOf(u)
     };
   }
 
@@ -206,6 +215,7 @@
     setStatus("syncing");
     clearTimeout(timer);
     timer = setTimeout(flush, 900);
+    schedulePublish();
   }
 
   async function flush() {
@@ -229,6 +239,7 @@
       }
       if (n) await batch.commit();
       setStatus("synced");
+      schedulePublish();
     } catch (e) {
       setStatus("error", (e && e.code) || "write_failed");
     }
@@ -269,6 +280,7 @@
     unsubs.push(userDoc().collection("profile").doc("settings").onSnapshot((snap) => {
       if (snap.exists && snap.data().settings) store.applyRemote("settings", "upsert", snap.data().settings);
     }, () => {}));
+    publishDirectory(true);
   }
 
   function seedCollection(kind) {
@@ -290,6 +302,86 @@
     await flush();
   }
 
+  /* ---------------- المؤسس: دليل المستخدمين والملاحظات ---------------- */
+
+  let dirTimer = null, dirLast = 0;
+
+  /** مستند صغير لكل مستخدم: عدّادات فقط — مفيش أي محتوى محادثات */
+  async function publishDirectory(force) {
+    if (!uid || !db || !store) return;
+    const now = Date.now();
+    if (!force && now - dirLast < 45000) return;
+    dirLast = now;
+    try {
+      const s = store.stats();
+      const u = currentUser;
+      await db.collection("directory").doc(uid).set({
+        name: (u && u.displayName) || "",
+        email: (u && u.email) || "",
+        role: roleOf(u),
+        chats: s.chats,
+        messages: s.runs,
+        artifacts: s.artifacts,
+        updatedAt: now
+      }, { merge: true });
+      if (roleOf(u) === "founder") {
+        await userDoc().collection("profile").doc("account").set({ role: "founder", at: now }, { merge: true });
+      }
+    } catch (e) {
+      // لو القواعد لسه مش منشورة أو الشبكة قطعت: التطبيق يكمل عادي
+    }
+  }
+
+  function schedulePublish() {
+    clearTimeout(dirTimer);
+    dirTimer = setTimeout(() => { publishDirectory(false); }, 4000);
+  }
+
+  /** اقتراح أو شكوى: بيتكتب في مجموعة واحدة المؤسس بس يقدر يقراها */
+  async function sendFeedback(kind, text) {
+    await ready();
+    const u = auth.currentUser;
+    if (!u) { const e = new Error("not_signed_in"); e.code = "not_signed_in"; throw e; }
+    const body = String(text || "").trim().slice(0, 2000);
+    if (body.length < 3) { const e = new Error("too_short"); e.code = "too_short"; throw e; }
+    await db.collection("feedback").add({
+      uid: u.uid,
+      name: u.displayName || "",
+      email: u.email || "",
+      role: roleOf(u),
+      kind: kind === "complaint" ? "complaint" : "suggestion",
+      text: body,
+      at: Date.now(),
+      read: false
+    });
+    return true;
+  }
+
+  /** للمؤسس فقط: كل المستخدمين (عدّادات) وكل الاقتراحات والشكاوى */
+  async function adminOverview() {
+    await ready();
+    if (roleOf(auth.currentUser) !== "founder") {
+      const e = new Error("not_founder"); e.code = "not_founder"; throw e;
+    }
+    const dirSnap = await db.collection("directory").get();
+    const users = dirSnap.docs.map((d) => Object.assign({ uid: d.id }, d.data()));
+    let feedback = [];
+    try {
+      const fbSnap = await db.collection("feedback").orderBy("at", "desc").limit(200).get();
+      feedback = fbSnap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+    } catch (e) { feedback = []; }
+    return { users: users, feedback: feedback };
+  }
+
+  async function markFeedbackRead(id, read) {
+    await ready();
+    if (roleOf(auth.currentUser) !== "founder") {
+      const e = new Error("not_founder"); e.code = "not_founder"; throw e;
+    }
+    await db.collection("feedback").doc(String(id)).set({ read: read !== false }, { merge: true });
+    return true;
+  }
+
   window.MunjizCloud = {
     config: CONFIG,
     ready: ready,
@@ -302,6 +394,12 @@
     onStatus: onStatus,
     status: statusInfo,
     isWebView: isWebView,
+    founders: FOUNDERS,
+    role: () => (auth ? roleOf(auth.currentUser) : "member"),
+    sendFeedback: sendFeedback,
+    adminOverview: adminOverview,
+    markFeedbackRead: markFeedbackRead,
+    publishDirectory: publishDirectory,
     attachStore: (s) => { store = s; },
     queue: queue,
     pushNow: pushNow

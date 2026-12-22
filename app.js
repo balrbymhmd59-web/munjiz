@@ -163,7 +163,9 @@
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12a7 7 0 1 1-2.5-5.4"/><path d="M19 4v4h-4"/></svg>',
     save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11L19 7.5v12H5z"/><path d="M8.5 4.5v5h7v-5"/><path d="M8.5 19v-5.5h7V19"/></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/></svg>',
-    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17.5h9.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 7 17.5z"/></svg>'
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17.5h9.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 7 17.5z"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9.2 12.2l2 2 3.6-3.8"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16"/><path d="M6 5h11l-2 3.5L17 12H6z"/></svg>'
   };
 
   /* ---------------- الشيت ---------------- */
@@ -191,6 +193,9 @@
       '<button class="menu-item" id="m-chats"><span class="ico">' + ICON.chat + "</span>المحادثات<small>" + stats.chats + "</small></button>" +
       '<button class="menu-item" id="m-code"><span class="ico">' + ICON.code + "</span>البرمجة<small>" + (stats.snippets + stats.projects) + "</small></button>" +
       '<button class="menu-item" id="m-art"><span class="ico">' + ICON.play + "</span>المعاينات<small>" + stats.artifacts + "</small></button>" +
+      (isFounder()
+        ? '<button class="menu-item" id="m-admin"><span class="ico">' + ICON.shield + "</span>لوحة المؤسس<small>›</small></button>"
+        : "") +
       '<button class="menu-item" id="m-account"><span class="ico">' + ICON.user + "</span>الحساب<small>" +
         esc(accountLabel()) + "</small></button>" +
       '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة منجز<small>" + stats.memory + "</small></button>" +
@@ -198,6 +203,7 @@
       "<small>" + (dark ? "غامق" : "فاتح") + "</small></button>" +
       '<button class="menu-item" id="m-settings"><span class="ico">' + ICON.gear + "</span>الإعدادات</button>" +
       '<button class="menu-item" id="m-notes"><span class="ico">' + ICON.note + "</span>ملاحظاتي<small>" + S.notes().length + "</small></button>" +
+      '<button class="menu-item" id="m-feedback"><span class="ico">' + ICON.flag + "</span>اقتراح أو شكوى</button>" +
       '<button class="menu-item" id="m-backup"><span class="ico">' + ICON.backup + "</span>نسخة احتياطية</button>" +
       (showInstallItem()
         ? '<button class="menu-item" id="m-install"><span class="ico">' + ICON.install + "</span>ثبّت التطبيق<small>›</small></button>"
@@ -210,6 +216,9 @@
     document.getElementById("m-chats").addEventListener("click", () => { closeSheet(); location.hash = "#/chats"; });
     document.getElementById("m-code").addEventListener("click", () => { closeSheet(); location.hash = "#/code"; });
     document.getElementById("m-art").addEventListener("click", () => { closeSheet(); location.hash = "#/artifacts"; });
+    const admItem = document.getElementById("m-admin");
+    if (admItem) admItem.addEventListener("click", () => { closeSheet(); location.hash = "#/admin"; });
+    document.getElementById("m-feedback").addEventListener("click", () => { closeSheet(); openFeedback(); });
     document.getElementById("m-account").addEventListener("click", () => { closeSheet(); location.hash = "#/account"; });
     document.getElementById("m-memory").addEventListener("click", openMemory);
     document.getElementById("m-theme").addEventListener("click", () => { toggleTheme(); closeSheet(); });
@@ -1352,6 +1361,17 @@
 
   /* ---------------- الحساب والمزامنة ---------------- */
 
+  function currentAccount() {
+    const acc = S.account();
+    return acc.list.filter((a) => a.uid === acc.current)[0] || null;
+  }
+
+  /** المؤسس: الدور بييجي من السحابة (إيميل المؤسس)، مش من إعداد محلي */
+  function isFounder() {
+    const me = currentAccount();
+    return !!(me && me.role === "founder");
+  }
+
   function accountLabel() {
     const acc = S.account();
     const me = acc.list.filter((a) => a.uid === acc.current)[0];
@@ -1412,10 +1432,15 @@
       body = '<div class="acc-card">' +
         '<div class="acc-me">' +
           (me.picture ? '<img class="acc-avatar" src="' + esc(me.picture) + '" alt="">' : '<div class="acc-avatar ph">' + ICON.user + "</div>") +
-          '<div class="acc-id"><b>' + esc(me.name) + "</b><small>" + esc(me.email) + "</small></div>" +
+          '<div class="acc-id"><b>' + esc(me.name) +
+            (me.role === "founder" ? '<span class="founder-chip">مؤسس</span>' : "") +
+            "</b><small>" + esc(me.email) + "</small></div>" +
         "</div>" +
         '<div class="acc-sync"><span class="dot ' + (syncLabel() === "متزامن" ? "ok" : "") + '"></span>' + esc(syncLabel()) + "</div>" +
         '<button class="btn-wide" id="acc-sync">مزامنة الآن</button>' +
+        (me.role === "founder"
+          ? '<button class="btn-check" id="acc-admin" style="margin-top:10px">لوحة المؤسس</button>'
+          : "") +
         '<button class="btn-check" id="acc-out" style="margin-top:10px">تسجيل الخروج</button>' +
       "</div>";
     } else {
@@ -1483,6 +1508,9 @@
 
     const inBtn = document.getElementById("acc-in");
     if (inBtn) inBtn.addEventListener("click", doSignIn);
+
+    const adminBtn = document.getElementById("acc-admin");
+    if (adminBtn) adminBtn.addEventListener("click", () => { location.hash = "#/admin"; });
 
     const outBtn = document.getElementById("acc-out");
     if (outBtn) outBtn.addEventListener("click", async () => {
@@ -1570,6 +1598,165 @@
       accMode.error = authErrorText(e);
       renderAccount();
     }
+  }
+
+
+  /* ---------------- المؤسس ---------------- */
+
+  const FB_KIND = { suggestion: "اقتراح", complaint: "شكوى" };
+
+  function timeAgo(ts) {
+    if (!ts) return "—";
+    const diff = Date.now() - Number(ts);
+    if (diff < 0) return "الآن";
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return "الآن";
+    if (m < 60) return "قبل " + m + " دقيقة";
+    const h = Math.floor(m / 60);
+    if (h < 24) return "قبل " + h + " ساعة";
+    const d = Math.floor(h / 24);
+    if (d < 30) return "قبل " + d + " يوم";
+    try { return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short" }).format(new Date(Number(ts))); }
+    catch (e) { return "—"; }
+  }
+
+  function openFeedback() {
+    if (!S.account().current) {
+      toast("سجّل الدخول الأول عشان الاقتراح يوصل");
+      location.hash = "#/account";
+      return;
+    }
+    openSheet("اقتراح أو شكوى",
+      '<div class="seg" id="fb-kind">' +
+        '<button type="button" data-fb="suggestion" class="on">اقتراح</button>' +
+        '<button type="button" data-fb="complaint">شكوى</button>' +
+      "</div>" +
+      '<div class="field" style="margin-top:16px"><label>التفاصيل</label>' +
+        '<textarea id="fb-text" rows="4" placeholder="اكتب اللي في دماغك — اقتراح لميزة، أو حاجة مضايقاك"></textarea></div>' +
+      '<button class="btn-wide" id="fb-send">إرسال</button>' +
+      '<p class="hint" style="margin-top:14px;line-height:1.8">الرسالة بتوصل للمؤسس بس، ومعاها اسمك وإيميلك عشان يقدر يرد عليك.</p>');
+
+    let kind = "suggestion";
+    document.querySelectorAll("#fb-kind [data-fb]").forEach((b) => {
+      b.addEventListener("click", () => {
+        kind = b.dataset.fb;
+        document.querySelectorAll("#fb-kind [data-fb]").forEach((x) => x.classList.toggle("on", x === b));
+      });
+    });
+    document.getElementById("fb-send").addEventListener("click", async () => {
+      const ta = document.getElementById("fb-text");
+      const text = (ta && ta.value || "").trim();
+      const btn = document.getElementById("fb-send");
+      if (text.length < 3) { toast("اكتب التفاصيل الأول"); return; }
+      btn.disabled = true;
+      btn.textContent = "جارٍ الإرسال…";
+      try {
+        await C.sendFeedback(kind, text);
+        closeSheet();
+        toast("وصلت — شكرًا لك");
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = "إرسال";
+        toast("تعذّر الإرسال، جرّب تاني");
+      }
+    });
+  }
+
+  function admCard(n, label) {
+    return '<div class="adm-card"><b>' + (Number(n) || 0) + "</b><span>" + label + "</span></div>";
+  }
+
+  function adminHTML(d) {
+    const users = (d && d.users) || [];
+    const feedback = (d && d.feedback) || [];
+    const totalMessages = users.reduce((n, u) => n + (Number(u.messages) || 0), 0);
+    const totalChats = users.reduce((n, u) => n + (Number(u.chats) || 0), 0);
+    const unread = feedback.filter((f) => !f.read).length;
+    const dayAgo = Date.now() - 86400000;
+    const active = users.filter((u) => Number(u.updatedAt) >= dayAgo).length;
+    const sorted = users.slice().sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+
+    return '<div class="adm-grid">' +
+        admCard(users.length, "مستخدمين") +
+        admCard(totalMessages, "رسائل") +
+        admCard(totalChats, "محادثات") +
+        admCard(active, "نشِط آخر ٢٤ ساعة") +
+      "</div>" +
+      '<h3 class="adm-h">المستخدمون</h3>' +
+      (sorted.length
+        ? '<div class="adm-list">' + sorted.map((u) =>
+            '<div class="adm-row">' +
+              '<div class="adm-who"><b>' + esc(u.name || u.email || "بدون اسم") +
+                (u.role === "founder" ? '<span class="founder-chip">مؤسس</span>' : "") + "</b>" +
+                '<small dir="ltr">' + esc(u.email || "") + "</small></div>" +
+              '<div class="adm-nums"><b>' + (Number(u.messages) || 0) + "</b><small>رسالة</small></div>" +
+              '<div class="adm-nums"><b>' + (Number(u.chats) || 0) + "</b><small>محادثة</small></div>" +
+              '<div class="adm-when">' + esc(timeAgo(u.updatedAt)) + "</div>" +
+            "</div>").join("") + "</div>"
+        : '<div class="adm-empty">لسه مفيش مستخدمين غيرك. أول ما حد يدخل بحساب هيظهر هنا.</div>') +
+      '<h3 class="adm-h">الاقتراحات والشكاوى' +
+        (unread ? '<span class="adm-badge">' + unread + " جديد</span>" : "") + "</h3>" +
+      (feedback.length
+        ? '<div class="adm-list">' + feedback.map((f) =>
+            '<div class="adm-fb' + (f.read ? " read" : "") + '">' +
+              '<div class="adm-fb-top">' +
+                '<span class="adm-kind ' + (f.kind === "complaint" ? "bad" : "") + '">' + esc(FB_KIND[f.kind] || "اقتراح") + "</span>" +
+                "<b>" + esc(f.name || f.email || "مستخدم") + "</b>" +
+                "<small>" + esc(timeAgo(f.at)) + "</small>" +
+              "</div>" +
+              '<p class="adm-fb-text">' + esc(f.text || "") + "</p>" +
+              '<button class="btn-check" data-fb-read="' + esc(f.id) + '" data-fb-to="' + (f.read ? "unread" : "read") + '">' +
+                (f.read ? "رجّعها غير مقروءة" : "علّمها مقروءة") + "</button>" +
+            "</div>").join("") + "</div>"
+        : '<div class="adm-empty">مفيش اقتراحات ولا شكاوى لسه.</div>') +
+      '<p class="hint" style="margin:22px 16px 40px;text-align:center;line-height:1.8">' +
+        "الأرقام دي بتيجي من كل جهاز بيكتب عدّاداته في السحابة مع المزامنة. محتوى محادثات المستخدمين مش بيتقرأ هنا — عدّادات بس." +
+      "</p>";
+  }
+
+  function renderAdmin() {
+    composer.hidden = true;
+    const me = currentAccount();
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
+      '<div class="title"><b>لوحة المؤسس</b><span>' + esc(me ? me.email : "") + "</span></div>" +
+      '<button class="round-btn" id="adm-refresh" aria-label="تحديث">' + ICON.refresh + "</button>";
+
+    if (!isFounder()) {
+      view.innerHTML = '<section class="home"><p class="ask">الصفحة دي للمؤسس</p>' +
+        '<p class="hi" style="margin-top:10px;font-size:15px;line-height:1.9">ادخل بحساب المؤسس عشان تشوف إحصائيات التطبيق والاقتراحات.</p></section>';
+      return;
+    }
+
+    view.innerHTML = '<div id="adm-body"><p class="hint" style="text-align:center;margin-top:44px">جارٍ التحميل…</p></div>';
+    const body = document.getElementById("adm-body");
+
+    async function load() {
+      const btn = document.getElementById("adm-refresh");
+      if (btn) btn.disabled = true;
+      body.innerHTML = '<p class="hint" style="text-align:center;margin-top:44px">جارٍ التحميل…</p>';
+      let d;
+      try { d = await C.adminOverview(); }
+      catch (e) {
+        if (btn) btn.disabled = false;
+        body.innerHTML = '<div class="adm-empty" style="margin-top:24px">تعذّر تحميل البيانات (' +
+          esc(String((e && e.code) || "error")) + ").<br>لو دي أول مرة، انشر قواعد Firestore الجديدة بعدين اضغط «تحديث».</div>";
+        return;
+      }
+      if (btn) btn.disabled = false;
+      body.innerHTML = adminHTML(d);
+      body.querySelectorAll("[data-fb-read]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          try { await C.markFeedbackRead(b.dataset.fbRead, b.dataset.fbTo !== "unread"); load(); }
+          catch (e) { b.disabled = false; toast("تعذّر التحديث"); }
+        });
+      });
+    }
+
+    const r = document.getElementById("adm-refresh");
+    if (r) r.addEventListener("click", load);
+    load();
   }
 
   /* ---------------- الذاكرة ---------------- */
@@ -1732,6 +1919,7 @@
     if (hash.startsWith("#/code")) { renderCode(); return; }
     if (hash.startsWith("#/artifacts")) { renderArtifacts(); return; }
     if (hash.startsWith("#/account")) { renderAccount(); return; }
+    if (hash.startsWith("#/admin")) { renderAdmin(); return; }
     renderHome();
   }
 

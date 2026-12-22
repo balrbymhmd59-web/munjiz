@@ -55,6 +55,16 @@
   const MAX_NOTES = 100;
   const MAX_ARTIFACTS = 40;  // أقصى عدد معاينات محفوظة
 
+  // الحدود بتتغيّر حسب الدور: المؤسس من غير حدود عملية
+  let role = "member";
+  let caps = { chats: MAX_CHATS, runs: MAX_RUNS, memory: MAX_MEMORY, notes: MAX_NOTES, artifacts: MAX_ARTIFACTS };
+  function applyRole(r) {
+    role = r === "founder" ? "founder" : "member";
+    caps = role === "founder"
+      ? { chats: 5000, runs: 20000, memory: 5000, notes: 10000, artifacts: 5000 }
+      : { chats: MAX_CHATS, runs: MAX_RUNS, memory: MAX_MEMORY, notes: MAX_NOTES, artifacts: MAX_ARTIFACTS };
+  }
+
   const defaults = () => ({
     version: 2,
     settings: {
@@ -190,8 +200,8 @@
       };
       state.chats.unshift(chat);
       emit("chats", "upsert", chat);
-      if (state.chats.length > MAX_CHATS) {
-        const dropped = state.chats.splice(MAX_CHATS);
+      if (state.chats.length > caps.chats) {
+        const dropped = state.chats.splice(caps.chats);
         const dropIds = {};
         dropped.forEach((c) => { dropIds[c.id] = true; });
         state.runs = state.runs.filter((r) => !dropIds[r.chatId]);
@@ -262,8 +272,8 @@
       if (extra && typeof extra === "object") Object.assign(run, extra);
       state.runs.push(run);
       trimImages();
-      if (state.runs.length > MAX_RUNS) {
-        const excess = state.runs.length - MAX_RUNS;
+      if (state.runs.length > caps.runs) {
+        const excess = state.runs.length - caps.runs;
         const removed = state.runs.splice(0, excess).map((r) => r.id);
         state.chats.forEach((c) => { c.turns = (c.turns || []).filter((t) => removed.indexOf(t) < 0); });
       }
@@ -316,7 +326,7 @@
       if (dup) return null;
       const item = { id: uid("m"), text: t.slice(0, 220), at: Date.now() };
       state.memory.unshift(item);
-      if (state.memory.length > MAX_MEMORY) state.memory.length = MAX_MEMORY;
+      if (state.memory.length > caps.memory) state.memory.length = caps.memory;
       save();
       emit("memory", "upsert", item);
       return item;
@@ -407,7 +417,7 @@
       };
       state.artifacts.unshift(art);
       emit("artifacts", "upsert", art);
-      if (state.artifacts.length > MAX_ARTIFACTS) {
+      if (state.artifacts.length > caps.artifacts) {
         // نمسح الأقدم غير المحفوظ أولًا، ولو كله محفوظ نمسح الأقدم
         const idx = state.artifacts.map((a, i) => ({ a, i })).filter((x) => !x.a.saved).map((x) => x.i).pop();
         state.artifacts.splice(idx == null ? state.artifacts.length - 1 : idx, 1);
@@ -443,7 +453,7 @@
       const t = String(text || "").trim();
       if (!t) return;
       state.notes.unshift({ text: t, at: Date.now() });
-      if (state.notes.length > MAX_NOTES) state.notes.length = MAX_NOTES;
+      if (state.notes.length > caps.notes) state.notes.length = caps.notes;
       save();
     },
     clearNotes() {
@@ -526,6 +536,7 @@
     /** الدخول لحساب: ينقل بيانات «بدون حساب» لأول حساب يدخل على الجهاز */
     signIn(profile) {
       if (!profile || !profile.uid) return null;
+      applyRole(profile.role);
       if (currentUid === profile.uid) {
         const reg = loadRegistry();
         reg.list = upsertAccount(reg.list, profile);
@@ -555,6 +566,7 @@
 
     signOut() {
       save();
+      applyRole("member");
       const reg = loadRegistry();
       reg.current = "";
       saveRegistry(reg);
@@ -613,6 +625,11 @@
       delete s.apiKey;
       emit("settings", "upsert", s);
     },
+
+    /** الدور الحالي: founder أو member — بيحدّد الحدود والواجهة */
+    role() { return role; },
+    setRole(r) { applyRole(r); },
+    caps() { return Object.assign({}, caps); },
 
     stats() {
       return {

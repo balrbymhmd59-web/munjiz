@@ -73,3 +73,38 @@
 - شاشة عدم الاتصال: لو مفيش شبكة، الرئيسية بتعرض رسالة عربية وزر «التشغيلات السابقة».
 - «ثبّت التطبيق» في القائمة: يظهر لما المتصفح يعرض التثبيت، وعلى آيفون بيظهر بخطوات يدوية (سفاري مش بيبعت حدث التثبيت).
 - الأيقونات مولّدة في `mkicons.py` (أشكال هندسية أصلية، مفيش أي أصول من تطبيق تاني).
+
+## الحساب والمؤسس
+
+- **حساب بإيميل وكلمة سر** (Firebase Auth) مع مزامنة Firestore تحت `users/{uid}`، والدخول بجوجل في المتصفح بس (مش جوه تطبيق أندرويد).
+- **المؤسس:** أي حساب بإيميل في `FOUNDERS` داخل `firebase.js` (حاليًا `balrbymhmd59@gmail.com`) بيبقى دوره `founder` بمجرد الدخول. الدور محسوب من الإيميل نفسه، مش خانة في قاعدة البيانات ممكن حد يعدّلها.
+- **صلاحيات المؤسس:**
+  - شارة «مؤسس» في شاشة الحساب، ومدخل «لوحة المؤسس» في القائمة.
+  - `#/admin`: عدد المستخدمين، إجمالي الرسائل والمحادثات، النشِط آخر ٢٤ ساعة، وليستة المستخدمين بعدّاداتهم.
+  - صندوق «الاقتراحات والشكاوى»: أي مستخدم يبعت من «اقتراح أو شكوى» في القائمة، والمؤسس بيقرأها ويعلّمها مقروءة.
+  - حدود أعلى بكتير: ٥٠٠٠ محادثة و٢٠٠٠٠ رسالة محفوظة (العادي: ٦٠ محادثة و١٢٠ رسالة).
+- **الخصوصية:** لوحة المؤسس بتقرا مستند `directory/{uid}` (اسم وإيميل وعدّادات وتوقيت آخر نشاط) ومجموعة `feedback`. محتوى محادثات المستخدمين مش بيتقرأ ولا بيتعرض.
+- **قواعد Firestore المطلوبة** (Firestore → Rules):
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isFounder() {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)/profile/account).data.role == 'founder';
+    }
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /directory/{uid} {
+      allow read: if isFounder();
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /feedback/{id} {
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.uid;
+      allow read, update, delete: if isFounder();
+    }
+  }
+}
+```
