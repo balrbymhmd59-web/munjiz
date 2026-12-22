@@ -1325,7 +1325,7 @@
     view.innerHTML = list.length
       ? '<div class="art-grid">' + list.map((a) =>
           '<div class="art-row" data-art-open="' + a.id + '">' +
-            '<div class="art-thumb"><iframe data-art-frame="' + a.id + '" sandbox="allow-scripts" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>' +
+            '<div class="art-thumb ' + (a.kind === "svg" ? "svg" : "html") + '"><span>' + ICON.play + "</span></div>" +
             '<div class="art-row-txt"><b>' + esc(a.title) + "</b><small>" +
               (a.saved ? "محفوظة · " : "") + (a.kind === "svg" ? "SVG" : "HTML") + " · " + esc(fmtTime(a.at)) + "</small></div>" +
             '<button type="button" class="art-row-btn" data-art-dl="' + a.id + '" aria-label="تنزيل">' + ICON.down + "</button>" +
