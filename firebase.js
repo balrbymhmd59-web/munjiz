@@ -208,7 +208,7 @@
 
   function isWebView() {
     const ua = navigator.userAgent || "";
-    return /wv\)|MunjizApp\//i.test(ua);
+    return /wv\)|MunjizApp\/|AeonApp\//i.test(ua);
   }
 
   /* ---------------- المزامنة ---------------- */
