@@ -718,6 +718,46 @@
       },
       describe: (a) => (a && a.action === "create" ? "إنشاء موعد: " + String((a && a.title) || "") : "عرض مواعيد التقويم"),
       run: (a) => connectorCall("google", (a && a.action === "create") ? "calendar.create" : "calendar.list", a)
+    },
+    github_repos: {
+      name: "github_repos",
+      label: "GitHub",
+      hint: "مستودعات GitHub",
+      needs: "github",
+      schema: {
+        type: "function",
+        function: {
+          name: "github_repos",
+          description: "GitHub: عرض أحدث مستودعات المستخدم مرتبة بآخر تحديث.",
+          parameters: { type: "object", properties: {}, required: [] }
+        }
+      },
+      describe: () => "عرض مستودعات GitHub",
+      run: () => connectorCall("github", "repos.list", {})
+    },
+    github_read: {
+      name: "github_read",
+      label: "ملف GitHub",
+      hint: "قراءة ملف من مستودع",
+      needs: "github",
+      schema: {
+        type: "function",
+        function: {
+          name: "github_read",
+          description:
+            "GitHub: قراءة ملف نصي من مستودع، أو عرض محتويات مجلد. يلزم repo بصيغة owner/name و path مثل README.md. استخدم github_repos أولًا لمعرفة أسماء المستودعات.",
+          parameters: {
+            type: "object",
+            properties: {
+              repo: { type: "string", description: "اسم المستودع owner/name" },
+              path: { type: "string", description: "مسار الملف أو المجلد داخل المستودع" }
+            },
+            required: ["repo"]
+          }
+        }
+      },
+      describe: (a) => "قراءة " + String((a && a.path) || "الملف") + " من " + String((a && a.repo) || "GitHub"),
+      run: (a) => connectorCall("github", "repo.read", a)
     }
   };
 
