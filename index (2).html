@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Aeon — وكيل ذكي بينفّذ مهامك</title>
+  <meta name="description" content="Aeon: وكيل ذكاء اصطناعي عربي. اكتب الهدف، وهو ينفّذه خطوة خطوة بأدوات حقيقية." />
+
+  <!-- التطبيق المثبَّت: بلا شريط عنوان، وبألواننا -->
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Aeon" />
+  <meta name="application-name" content="Aeon" />
+
+  <!-- المظهر قبل أول رسم: منع وميض الشاشة البيضاء لمستخدم الوضع الغامق -->
+  <script>
+    (function () {
+      try {
+        var reg = JSON.parse(localStorage.getItem("munjiz.accounts") || "{}");
+        var key = "munjiz.v2" + (reg && reg.current ? "@" + reg.current : "");
+        var raw = localStorage.getItem(key);
+        var theme = raw ? (JSON.parse(raw).settings || {}).theme : "";
+        if (theme === "dark") {
+          document.documentElement.dataset.theme = "dark";
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute("content", "#0a0912");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="fonts.css?v=43" />
+  <link rel="stylesheet" href="styles.css?v=43" />
+</head>
+<body>
+  <!--
+    هيكل بسيط: هيدر رفيع + شاشة + كبسولة الإدخال تحت (في الرئيسية بس).
+    كل الرسم في app.js.
+  -->
+  <div class="app">
+    <header id="topbar" class="topbar"></header>
+    <main id="view" class="view" aria-live="polite"></main>
+
+    <!-- شريط المرفقات: يظهر فوق الكبسولة لما يكون فيه ملف مرفق -->
+    <div id="attach-bar" class="attach-bar" hidden></div>
+
+    <!-- كبسولة الإدخال: الميك في ناحية، والزر التاني في الناحية التانية -->
+    <div id="composer" class="composer" hidden>
+      <button class="round-btn" id="mic-btn" aria-label="إدخال بالصوت">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <rect x="9" y="3" width="6" height="11" rx="3"/>
+          <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>
+        </svg>
+      </button>
+      <input id="goal" type="text" placeholder="اسأل Aeon" autocomplete="off" enterkeyhint="send" />
+      <button class="round-btn accent" id="send-btn" aria-label="ابدأ">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-backdrop" data-close-sheet></div>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <header class="sheet-head">
+        <h2 id="sheet-title"></h2>
+        <button class="round-btn" data-close-sheet aria-label="إغلاق">✕</button>
+      </header>
+      <div id="sheet-body" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <script src="store.js?v=43"></script>
+  <script src="firebase.js?v=43"></script>
+  <script src="tools.js?v=43"></script>
+  <script src="llm.js?v=43"></script>
+  <script src="agent.js?v=43"></script>
+  <script src="bg.js?v=43"></script>
+  <script src="artifacts.js?v=43"></script>
+  <script src="connectors.js?v=43"></script>
+  <script src="srv.js?v=43"></script>
+  <script src="notify.js?v=43"></script>
+  <script src="cron.js?v=43"></script>
+  <script src="app.js?v=43"></script>
+</body>
+</html>
