@@ -1,158 +1,114 @@
-# Aeon
+<div dir="rtl">
 
-وكيل ذكاء اصطناعي عربي بيشتغل في المتصفح: تكتب الهدف، وهو يعمل خطة وينفّذها خطوة خطوة بأدوات حقيقية، وكل خطوة ظاهرة على الشاشة (القرار، الأداة، النتيجة).
+# إيون — Aeon
 
-**الموقع:** https://balrbymhmd59-web.github.io/munjiz/
+**وكيل ذكاء اصطناعي عربي يعمل في المتصفح.** تكتب الهدف، فيضع خطة، ثم ينفّذها خطوة بخطوة بأدوات حقيقية، وكل خطوة ظاهرة على الشاشة: القرار، الأداة، النتيجة. الردود كلها بالعربية الفصحى.
 
-## الفكرة في سطر
+<p>
+  <a href="https://balrbymhmd59-web.github.io/munjiz/"><img alt="افتح إيون" src="https://img.shields.io/badge/افتح_إيون-التطبيق-34d399?style=for-the-badge"></a>
+  <a href="https://balrbymhmd59-web.github.io/munjiz/landing.html"><img alt="الصفحة التعريفية" src="https://img.shields.io/badge/الصفحة_التعريفية-Aeon-5b8cff?style=for-the-badge"></a>
+  <a href="https://github.com/balrbymhmd59-web/munjiz/releases/latest"><img alt="تحميل APK" src="https://img.shields.io/badge/تحميل_APK-2.2.0-111?style=for-the-badge"></a>
+</p>
 
-المستخدم بيكتب هدف → الوكيل بيطلب خطة من الموديل → بينفّذ خطوة خطوة: كل خطوة الموديل بيختار أداة ومدخلات، والأداة بتشتغل فعلًا في المتصفح، والنتيجة بترجع للسياق → لما يخلص بيسلّم جواب نهائي.
+- **التطبيق:** https://balrbymhmd59-web.github.io/munjiz/
+- **الصفحة التعريفية:** https://balrbymhmd59-web.github.io/munjiz/landing.html
+- **سياسة الخصوصية:** https://balrbymhmd59-web.github.io/munjiz/privacy.html
+- **أحدث إصدار أندرويد (APK 2.2.0):** https://github.com/balrbymhmd59-web/munjiz/releases/latest
+
+## لقطات
+
+| قراءة جيميل داخل المحادثة | شاشة الربط (جوجل وGitHub) |
+| --- | --- |
+| ![محادثة](shot-chat.png) | ![الربط](shot-connectors.png) |
+
+## المزايا
+
+- **تنفيذ فعلي لا كلام:** أدوات حقيقية تعمل في المتصفح — حساب، بحث ويب، قراءة صفحات، تشغيل كود قصير، ملاحظات، وقت.
+- **ربط التطبيقات:** جوجل (درايف، جيميل، التقويم) وGitHub (المستودعات والملفات). تربط حسابك مرة واحدة، وبعدها تطلب داخل المحادثة: «اعرض مواعيدي الأسبوع القادم» أو «اقرأ README من مستودعي».
+- **معاينات حية (Artifacts):** أي صفحة HTML أو SVG يكتبها إيون تظهر شغالة جنب المحادثة.
+- **تشغيل في الخلفية:** المهمة الطويلة تكمل وحدها، ويصلك إشعار عند الانتهاء.
+- **تطبيق ويب (PWA):** يُثبَّت على الموبايل بضغطة، ويعمل بواجهة عربية RTL بالكامل.
+- **ذاكرة وملاحظات:** يحفظ ما يهمّك ويكمّل عليه.
+
+## كيف يعمل
+
+```
+هدف المستخدم → الموديل يضع خطة → لكل خطوة: اختيار أداة + مدخلات
+             → تنفيذ الأداة فعليًا → النتيجة ترجع للسياق → جواب نهائي
+```
 
 ## خريطة الملفات
 
-| الملف | بيعمل إيه |
+| الملف | وظيفته |
 | --- | --- |
-| `index.html` | الهيكل: الهيدر، حاوية الشاشات، التاب بار، الشيت المنزلق. ترتيب تحميل السكربتات مهم. |
-| `styles.css` | كل التنسيقات. الألوان والمسافات في متغيرات فوق في `:root`. |
-| `store.js` | التخزين المحلي (localStorage): الإعدادات، التشغيلات، الملاحظات. |
-| `tools.js` | الأدوات الستة + تعريفاتها للموديل (function calling schemas) + تنفيذها. |
-| `llm.js` | طبقة الموديل: سلسلة المزوّدين، نداء الأدوات، استخراج JSON، فحص جودة العربي. |
-| `agent.js` | حلقة التنفيذ: خطة → قرارات → تنفيذ → جواب. فيها الإيقاف والحمايات. |
-| `artifacts.js` | المعاينات الحية: استخراج صفحة HTML/SVG من الجواب، وتجهيز المستند المعزول، والتقاط المعاينة. |
-| `app.js` | الواجهة والتوجيه (`#/new`, `#/chats`, `#/code`, `#/artifacts`, `#/c/<id>`). |
-| `manifest.webmanifest` + `icon.svg` | عشان تضيفه على شاشة الموبايل كتطبيق. |
+| `index.html` | الهيكل: الهيدر، الشاشات، التاب بار، الشيت المنزلق. ترتيب تحميل السكربتات مهم. |
+| `styles.css` | كل التنسيقات، والألوان في متغيرات `:root`. |
+| `store.js` | التخزين المحلي: الإعدادات، التشغيلات، الملاحظات. |
+| `tools.js` | الأدوات وتعريفاتها للموديل (function calling) وتنفيذها. |
+| `llm.js` | طبقة الموديل: سلسلة المزوّدين، نداء الأدوات، فحص جودة العربي. |
+| `agent.js` | حلقة التنفيذ: خطة → قرارات → تنفيذ → جواب، مع الإيقاف والحمايات. |
+| `connectors.js` | قسم «الربط»: بطاقات التطبيقات وحالة الاتصال. |
+| `artifacts.js` | المعاينات الحية: استخراج HTML/SVG وتجهيز مستند معزول. |
+| `app.js` | الواجهة والتوجيه (`#/new`, `#/chats`, `#/connectors`, `#/c/<id>`). |
+| `firebase.js` | المصادقة والمزامنة عبر Firebase. |
+| `oauth.html` | صفحة العودة من مزوّد الربط. |
+| `netlify/functions/` | دوال الخلفية (تشغيل في الخلفية، نسخة احتياطية من خدمة الربط). |
+| `sw.js` + `manifest.webmanifest` | العمل دون اتصال، والتثبيت على الشاشة الرئيسية. |
 
-## المعاينات الحية (Artifacts)
+## تشغيله محليًا
 
-لما Aeon يكتب صفحة أو تطبيقًا (HTML أو SVG)، النتيجة بتظهر **شغالة** جنب المحادثة مش نص بس.
-
-- **وضع المعاينة:** من زر «+» فوق الكبسولة → «تطبيق أو صفحة — معاينة حية»، أو من «أمثلة» (فيها أمثلة معاينة جاهزة).
-- **تلقائيًا كذلك:** أي جواب عادي فيه صفحة HTML كاملة (أو SVG) بيتحوّل لمعاينة من غير ما تطلب.
-- **الكارت في المحادثة:** تبويب «معاينة» وتبويب «الكود»، زر ملء الشاشة، تعديل، تنزيل ملف `.html`، وحفظ.
-- **ملء الشاشة:** معاينة كاملة + الكود + محرّر تعدّل فيه وتشغّل التعديل وتحفظه.
-- **«المعاينات»** في القائمة: كل المعاينات اللي عملتها، المحفوظة والأخيرة، مع صور مصغّرة.
-- **الحفظ** في الجهاز، وداخل ملف النسخة الاحتياطية زي باقي البيانات.
-
-**الأمان:** كل معاينة بتشتغل في `iframe` بـ `sandbox="allow-scripts"` من غير `allow-same-origin`، يعني أصل معزول (opaque origin): الكود لا يقرأ `localStorage` ولا DOM التطبيق ولا مفتاح النموذج، ولا يقدر يفتح نوافذ أو يغيّر الصفحة الأم. الكود يقدر يجيب مكتبات من الإنترنت (CDN) لو احتاج.
-
-## الأدوات (كلها شغالة من المتصفح، بدون مفاتيح)
-
-| الأداة | بتعمل إيه | إزاي |
-| --- | --- | --- |
-| `calc` | حساب رياضي دقيق | مفسّر تعبير مكتوب من الصفر (recursive descent) — مش `eval` |
-| `js` | تشغيل كود JS قصير | Web Worker معزول + مهلة 3 ثواني |
-| `search` | بحث في الويب | DuckDuckGo عبر قارئ `r.jina.ai` (CORS مفتوح)، وويكيبيديا كخطة بديلة |
-| `fetch` | قراءة صفحة كنص | `r.jina.ai` (بيحوّل الصفحة لماركداون) |
-| `notes` | ملاحظات محلية | localStorage |
-| `clock` | التاريخ والوقت | Intl بتوقيت القاهرة |
-
-## الموديل
-
-- بوابة **Kilo** المجانية (`https://ai-gateway.kilo.ai/api/v1`)، بدون مفتاح، 200 طلب/ساعة لكل IP.
-- الترتيب: موديلات نداء الأدوات (`scaledown/toolcall-fast:free` ثم `scaledown/toolcall:free`) لأنها سريعة وبترجّع القرار منظّم، وبعدها موديلات نصية (`nvidia/nemotron-3.5-super-vl:free`, `openrouter/free`, `liquid/lfm-3-1.7b:free`) كخطة بديلة، وأخيرًا Pollinations.
-- بعد كل قرار فيه فحص عربي بسيط: لو الرد فيه كلام لاتيني غريب أو تالف، بيجرّب موديل تاني مرة واحدة.
-- في «أنا» تقدر تحط مفتاحك الخاص (أي API متوافق مع OpenAI) وبيستخدمه الأول.
-
-## إزاي تعدّل
-
-- **أداة جديدة:** ضيفها في `tools.js` بنفس الشكل (`schema` + `run` + `describe`)، وبس. حلقة الوكيل بتاخدها أوتوماتيك من `TOOLS`.
-- **البرومبت:** في أول `llm.js` (`PLAN_SYS` و `DECIDE_SYS`).
-- **عدد الخطوات:** من «أنا» أو `store.js` (الافتراضي 8، والأقصى 12).
-- **الشكل:** المتغيرات في أول `styles.css`.
-
-## ملاحظات
-
-- مفيش سيرفر ومفيش حساب: كل التشغيلات محفوظة على جهاز المستخدم.
-- أداة `js` معزولة في Web Worker (مفيش وصول للصفحة)، ومش بديل عن ساندبوكس أمني كامل.
-- الموديل المجاني ممكن يبطأ أو يوصل لحد الاستخدام في الساعة؛ التطبيق بيقول ده بصراحة بدل ما يهنج.
-
-## تطبيق قابل للتثبيت (PWA)
-
-- `manifest.webmanifest`: الاسم «Aeon»، `display: standalone`، أيقونات 192/512 + maskable + أيقونة آيفون.
-- `sw.js`: يخزّن قشرة التطبيق (الصفحة والسكربتات والأيقونات) عشان يفتح بسرعة ومن غير إنترنت. نداءات الموديل والبحث بتروح للشبكة فقط.
-- شاشة عدم الاتصال: لو مفيش شبكة، الرئيسية بتعرض رسالة عربية وزر «التشغيلات السابقة».
-- «ثبّت التطبيق» في القائمة: يظهر لما المتصفح يعرض التثبيت، وعلى آيفون بيظهر بخطوات يدوية (سفاري مش بيبعت حدث التثبيت).
-- الأيقونات مولّدة في `mkicons.py` (أشكال هندسية أصلية، مفيش أي أصول من تطبيق تاني).
-
-## العمل في الخلفية (`bg.js`)
-
-الهدف: لو المستخدم خرج من التطبيق والرد لسه بيكتب، الشغل يكمّل، وإشعار يوصله لما يخلص، والجواب يكون مستني لما يرجع.
-
-- **النبضة:** صوت في لوب بمستوى غير مسموع (40 هرتز) + عامل (Worker) بيبعت نبضة كل ثانيتين. الاتنين بيمنعوا المتصفح من تجميد الصفحة (Freeze) وهي في الخلفية، فالستريمنج يكمّل.
-- **الإشعار:** `Notification` عبر الـ Service Worker (`showNotification`). بيتبعت بس لو التشغيل خلص والصفحة مش ظاهرة. الضغط عليه بيفتح المحادثة بتاعتها (`notificationclick` في `sw.js` → `postMessage`).
-- **الحفظ أولًا بأول:** كل جواب بيتحفظ في `answerDraft` أثناء الستريمنج (مرة كل ~1.2 ثانية) مع الخطوات، فلو النظام قتل الصفحة ما يضيعش.
-- **الاستكمال:** أي تشغيل لقي حالته `running` وهو مش شغال بيتعلّم `interrupted`. لو لسه فريش (آخر ساعتين) بيكمّل لوحده عند أول دخول (`MunjizAgent.resume`)، وغير كده بيظهر زرار «كمّل من حيث توقّف». الاستكمال بيكمّل من آخر خطوة خلصت، مش من الأول.
-- **الإعدادات:** مفتاح «العمل في الخلفية» + زرار تفعيل الإشعارات. وفي المحادثة عرض خفيف مرة واحدة بيسأل عن الإشعارات (الطلب لازم يكون من ضغطة مستخدم).
-
-**الحد الحقيقي:** لو أندرويد قفل التطبيق خالص من الذاكرة (أو المستخدم سحب التطبيق من قائمة التطبيقات)، مفيش جافاسكريبت بيشتغل — الشغل بيقف وبيعاود لوحده عند الرجوع. الاستمرار بعد الإغلاق الكامل محتاج خادم. جوّه نسخة الـ APK (WebView) الإشعارات مش متاحة أصلًا، والاستمرار في الخلفية بيعتمد على إن النظام ما يوقفش الـ WebView.
-
-## الحساب والمؤسس
-
-- **حساب بإيميل وكلمة سر** (Firebase Auth) مع مزامنة Firestore تحت `users/{uid}`، والدخول بجوجل في المتصفح بس (مش جوه تطبيق أندرويد).
-- **المؤسس:** أي حساب بإيميل في `FOUNDERS` داخل `firebase.js` (حاليًا `balrbymhmd59@gmail.com`) بيبقى دوره `founder` بمجرد الدخول. الدور محسوب من الإيميل نفسه، مش خانة في قاعدة البيانات ممكن حد يعدّلها.
-- **صلاحيات المؤسس:**
-  - شارة «مؤسس» في شاشة الحساب، ومدخل «لوحة المؤسس» في القائمة.
-  - `#/admin`: عدد المستخدمين، إجمالي الرسائل والمحادثات، النشِط آخر ٢٤ ساعة، وليستة المستخدمين بعدّاداتهم.
-  - صندوق «الاقتراحات والشكاوى»: أي مستخدم يبعت من «اقتراح أو شكوى» في القائمة، والمؤسس بيقرأها ويعلّمها مقروءة.
-  - حدود أعلى بكتير: ٥٠٠٠ محادثة و٢٠٠٠٠ رسالة محفوظة (العادي: ٦٠ محادثة و١٢٠ رسالة).
-- **الخصوصية:** لوحة المؤسس بتقرا مستند `directory/{uid}` (اسم وإيميل وعدّادات وتوقيت آخر نشاط) ومجموعة `feedback`. محتوى محادثات المستخدمين مش بيتقرأ ولا بيتعرض.
-- **قواعد Firestore المطلوبة** (Firestore → Rules):
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function isFounder() {
-      return request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)/profile/account).data.role == 'founder';
-    }
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-    match /directory/{uid} {
-      allow read: if isFounder();
-      allow write: if request.auth != null && request.auth.uid == uid;
-    }
-    match /feedback/{id} {
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.uid;
-      allow read, update, delete: if isFounder();
-    }
-  }
-}
+```bash
+git clone https://github.com/balrbymhmd59-web/munjiz.git
+cd munjiz
+python3 -m http.server 8080
+# افتح http://localhost:8080
 ```
 
-## الربط بتطبيقات خارجية (Connectors)
+لا يحتاج بناءً ولا حزمًا: ملفات ثابتة تُقدَّم كما هي.
 
-قسم «الربط» في القائمة يربط حسابات خارجية بـAeon مرة واحدة، وبعدها يستطيع الوكيل أن يقرأ من التطبيق وينفّذ فيه داخل المحادثة.
+## الإعدادات والأسرار
 
-### كيف يعمل
+- لا يوجد أي مفتاح سري في المستودع. مفاتيح المزوّدين (جوجل، GitHub، مفتاح التشفير) تُحفظ في **متغيّرات بيئة** على خدمة الربط فقط.
+- مفتاح Firebase الموجود في العميل هو مفتاح ويب عام بطبيعته (Google تنشره لكل زائر)، والحماية الفعلية من قواعد Firestore.
+- رموز التطبيقات المربوطة تُحفظ **مشفّرة** في مستند المستخدم، ولا تُرسل إلى المتصفح.
 
-- `connectors.js` — واجهة الربط في المتصفح: تعرض التطبيقات، تطلب رابط التفويض من السيرفر، وتحوّل المستخدم إلى صفحة المزوّد.
-- `oauth.html` — صفحة العودة: تستلم الكود، تتأكد من حساب Firebase، وترسله إلى السيرفر.
-- `netlify/functions/connector.js` — كل الأسرار هنا: تبادل الكود، تجديد الرموز، تشفير رمز التجديد (AES-256-GCM) قبل حفظه في Firestore، وتمرير نداءات درايف وجيميل والكالندر.
-- `tools.js` — أدوات `google_drive` و`google_gmail` و`google_calendar` تظهر للموديل فقط بعد الربط.
-- التخزين: `users/{uid}/connectors/{provider}` داخل مستند المستخدم، والرمز مشفّر بمفتاح في متغيّرات بيئة Netlify.
+## الرخصة والاستخدام
 
-### متغيّرات البيئة على Netlify (aeon-server)
+مشروع شخصي مفتوح للاطّلاع. راجع [سياسة الخصوصية](privacy.html) قبل استخدام الربط.
 
-| المتغيّر | القيمة |
+</div>
+
+---
+
+## English
+
+**Aeon** is an Arabic-first AI agent that runs in the browser. You give it a goal, it plans, then executes step by step with real tools, showing every step (decision, tool, result). All answers are in Modern Standard Arabic.
+
+- **App:** https://balrbymhmd59-web.github.io/munjiz/
+- **Landing page:** https://balrbymhmd59-web.github.io/munjiz/landing.html
+- **Privacy policy:** https://balrbymhmd59-web.github.io/munjiz/privacy.html
+- **Latest Android build (APK 2.2.0):** https://github.com/balrbymhmd59-web/munjiz/releases/latest
+
+**Highlights**
+
+- Real tools in the browser: math, web search, page reading, short JS execution, notes, clock.
+- Connectors: Google (Drive, Gmail, Calendar) and GitHub (repos and files), connected once and used inside the chat.
+- Live artifacts: any HTML/SVG the agent writes runs next to the conversation.
+- Background runs with a completion notification, installable PWA, full RTL Arabic UI.
+
+**Stack:** static HTML/CSS/JS (no build step), Firebase Auth + Firestore, a small Cloudflare Worker for the connector proxy, and OpenAI-compatible model gateways (Kilo, Pollinations, optional Gemini/OpenAI keys).
+
+**Run locally**
+
+```bash
+git clone https://github.com/balrbymhmd59-web/munjiz.git
+cd munjiz && python3 -m http.server 8080
+```
+
+**Secrets:** none in the repository. Provider keys and the encryption secret live in environment variables on the connector service; connected-app tokens are stored encrypted per user.
+
+**Screenshots**
+
+| Chat reading Gmail | Connectors screen |
 | --- | --- |
-| `GOOGLE_CLIENT_ID` | معرّف عميل OAuth (نوع Web application) |
-| `GOOGLE_CLIENT_SECRET` | سرّ العميل |
-| `CONNECTOR_SECRET` | نص عشوائي طويل (32 حرفًا أو أكثر) لتشفير الرموز |
-| `GITHUB_CLIENT_ID` و`GITHUB_CLIENT_SECRET` | اختياري، عند تفعيل GitHub |
-
-### إعداد Google (مرة واحدة)
-
-1. في مشروع Google Cloud: تفعيل Drive API وGmail API وCalendar API.
-2. شاشة الموافقة (OAuth consent screen): النوع External، وإضافة الحساب كـTest user.
-3. إنشاء OAuth client من نوع Web application، وإضافة عنوان العودة: `https://balrbymhmd59-web.github.io/munjiz/oauth.html`.
-4. وضع المعرّف والسرّ في متغيّرات Netlify أعلاه.
-
-**ملاحظة مهمة:** ما دامت حالة النشر «Testing»، تنتهي صلاحية رمز التجديد بعد سبعة أيام (توثيق جوجل)، فيحتاج المستخدم إلى إعادة الربط أسبوعيًا. الإنتاج يحتاج مراجعة تحقق من جوجل للصلاحيات الحساسة.
-
-### الأمان
-
-- لا يوجد أي سر في الريبو ولا في المتصفح.
-- المتصفح لا يستلم رمز التجديد أبدًا؛ يرسل توكن Firebase فقط.
-- فصل التطبيق يلغي الإذن عند المزوّد ويحذف الرمز المشفّر.
+| ![chat](shot-chat.png) | ![connectors](shot-connectors.png) |
