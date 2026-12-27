@@ -57,11 +57,11 @@
 
   // الحدود بتتغيّر حسب الدور: المؤسس من غير حدود عملية
   let role = "member";
-  let caps = { chats: MAX_CHATS, runs: MAX_RUNS, memory: MAX_MEMORY, notes: MAX_NOTES, artifacts: MAX_ARTIFACTS, projs: 30 };
+  let caps = { chats: MAX_CHATS, runs: MAX_RUNS, memory: MAX_MEMORY, notes: MAX_NOTES, artifacts: MAX_ARTIFACTS, projs: 30, scheds: 20 };
   function applyRole(r) {
     role = r === "founder" ? "founder" : "member";
     caps = role === "founder"
-      ? { chats: 5000, runs: 20000, memory: 5000, notes: 10000, artifacts: 5000, projs: 500 }
+      ? { chats: 5000, runs: 20000, memory: 5000, notes: 10000, artifacts: 5000, projs: 500, scheds: 200 }
       : { chats: MAX_CHATS, runs: MAX_RUNS, memory: MAX_MEMORY, notes: MAX_NOTES, artifacts: MAX_ARTIFACTS, projs: 30 };
   }
 
@@ -81,7 +81,8 @@
     notes: [],
     code: { snippets: [], projects: [] },
     artifacts: [],
-    projs: []
+    projs: [],
+    scheds: []
   });
 
   function uid(prefix) {
@@ -104,7 +105,8 @@
         projects: Array.isArray(code.projects) ? code.projects : []
       },
       artifacts: Array.isArray(obj.artifacts) ? obj.artifacts : [],
-      projs: Array.isArray(obj.projs) ? obj.projs : []
+      projs: Array.isArray(obj.projs) ? obj.projs : [],
+      scheds: Array.isArray(obj.scheds) ? obj.scheds : []
     };
   }
 
@@ -515,6 +517,53 @@
       return out;
     },
 
+    /* ---------------- المهام المجدولة ----------------
+       المهمة: طلب + وقت + أيام تكرار. النسخة المحلية للعرض،
+       والسيرفر (عامل Cloudflare) هو اللي ينفّذها في وقتها. */
+
+    scheds: () => state.scheds,
+    getSched(id) {
+      return state.scheds.find((x) => x.id === id) || null;
+    },
+    addSched(item) {
+      const it = item || {};
+      const text = String(it.text || "").replace(/\s+/g, " ").trim();
+      if (text.length < 3) return null;
+      const sc = {
+        id: uid("sc"),
+        title: String(it.title || text).replace(/\s+/g, " ").trim().slice(0, 60),
+        text: text.slice(0, 600),
+        hh: Math.max(0, Math.min(23, Number(it.hh) || 0)),
+        mm: Math.max(0, Math.min(59, Number(it.mm) || 0)),
+        days: Array.isArray(it.days) ? it.days.filter((d) => d >= 0 && d <= 6) : [],
+        tz: String(it.tz || "Africa/Cairo"),
+        enabled: it.enabled !== false,
+        lastAt: 0,
+        lastResult: "",
+        at: Date.now(),
+        updatedAt: Date.now()
+      };
+      state.scheds.unshift(sc);
+      if (state.scheds.length > caps.scheds) state.scheds.length = caps.scheds;
+      save();
+      emit("scheds", "upsert", sc);
+      return sc;
+    },
+    updateSched(id, patch) {
+      const sc = Store.getSched(id);
+      if (!sc) return null;
+      Object.assign(sc, patch || {});
+      sc.updatedAt = Date.now();
+      save();
+      emit("scheds", "upsert", sc);
+      return sc;
+    },
+    deleteSched(id) {
+      state.scheds = state.scheds.filter((x) => x.id !== id);
+      save();
+      emit("scheds", "delete", { id: id });
+    },
+
     /* ---------------- المعاينات (Artifacts) ---------------- */
 
     artifacts: () => state.artifacts,
@@ -736,12 +785,13 @@
       if (kind === "projects") return state.code.projects;
       if (kind === "artifacts") return state.artifacts;
       if (kind === "projs") return state.projs;
+      if (kind === "scheds") return state.scheds;
       return null;
     },
 
     /** يرفع كل بيانات الحساب الحالي للسحابة (بعد استيراد نسخة مثلًا) */
     syncAll() {
-      ["chats", "runs", "memory", "snippets", "projects", "artifacts", "projs"].forEach((kind) => {
+      ["chats", "runs", "memory", "snippets", "projects", "artifacts", "projs", "scheds"].forEach((kind) => {
         (Store.listFor(kind) || []).forEach((item) => emit(kind, "upsert", item));
       });
       const s = Object.assign({}, state.settings);
@@ -763,7 +813,8 @@
         snippets: state.code.snippets.length,
         projects: state.code.projects.length,
         artifacts: state.artifacts.length,
-        projs: state.projs.length
+        projs: state.projs.length,
+        scheds: state.scheds.length
       };
     }
   };
