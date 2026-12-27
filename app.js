@@ -3065,6 +3065,36 @@
     });
   }
 
+  /* ---------------- auto update ----------------
+     On every launch, and whenever the app returns to the foreground,
+     fetch version.json with no-store. If the published build is newer
+     than the running one, reload once into the new build. */
+
+  const BUILD = 48;
+
+  async function checkBuild() {
+    try {
+      const res = await fetch("version.json?x=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return;
+      const jv = await res.json();
+      const live = Number(jv && jv.v) || 0;
+      if (live > BUILD) {
+        const key = "munjiz.reload." + live;
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, "1");
+        const url = location.pathname + "?b=" + live + (location.hash || "");
+        try { location.replace(url); } catch (e) { location.reload(); }
+      }
+    } catch (e) {}
+  }
+
+  checkBuild();
+  setTimeout(checkBuild, 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkBuild();
+  });
+  window.addEventListener("focus", () => checkBuild());
+
   mountVoiceToggle();
 
   /* ---------------- الأحداث ---------------- */
