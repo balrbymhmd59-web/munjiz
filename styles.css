@@ -983,3 +983,39 @@ input, textarea, select { font-family: inherit; }
   font-size: 14px; font-weight: 600; line-height: 1.9; outline: none;
   font-family: inherit; resize: vertical; min-height: 96px;
 }
+
+/* ---------- المهام المجدولة ---------- */
+.task-card {
+  border: 1px solid var(--line); border-radius: 18px;
+  padding: 14px 16px 12px; margin-bottom: 10px; background: var(--card);
+  transition: opacity .2s ease;
+}
+.task-card.off { opacity: .55; }
+.task-top { display: flex; align-items: center; gap: 10px; }
+.task-time {
+  font-size: 15px; font-weight: 700; color: var(--accent);
+  background: var(--accent-soft); border-radius: 999px; padding: 4px 10px;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.task-title { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 1.6;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-switch {
+  flex: none; width: 42px; height: 25px; border-radius: 999px;
+  background: var(--line-strong); position: relative; transition: background-color .2s ease;
+}
+.task-switch span {
+  position: absolute; top: 3px; inset-inline-start: 3px;
+  width: 19px; height: 19px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.34,1.56,.64,1);
+}
+.task-switch.on { background: var(--accent); }
+.task-switch.on span { transform: translateX(-17px); }
+html[dir="rtl"] .task-switch.on span { transform: translateX(-17px); }
+.task-meta { color: var(--dim); font-size: 11.5px; font-weight: 600; margin-top: 9px; }
+.task-actions { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+.task-actions .pr-x { margin-inline-start: auto; }
+.field input[type="time"], .field select {
+  width: 100%; background: var(--bg-soft); border: 1px solid var(--line);
+  border-radius: 14px; padding: 13px 14px; color: var(--text);
+  font-size: 14.5px; font-weight: 600; outline: none;
+}
