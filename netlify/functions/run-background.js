@@ -232,6 +232,15 @@ async function runOne(job) {
   const code = await appCode();
   (new Function(code))();
 
+  /* أدوات التطبيقات المربوطة: توكن المستخدم نفسه هو اللي بيتبعت
+     لخدمة الربط، والاتصالات جاية من التطبيق في الطلب. */
+  try {
+    if (globalThis.MunjizTools) {
+      if (MunjizTools.setTokenProvider) MunjizTools.setTokenProvider(function () { return job.token; });
+      if (MunjizTools.setConnected) MunjizTools.setConnected(Array.isArray(job.connections) ? job.connections : []);
+    }
+  } catch (e) {}
+
   await schedule(true);   // «مستلم» — التطبيق يعرف إن السيرفر بدأ
 
   const finished = new Promise(function (resolve) {
@@ -352,7 +361,8 @@ exports.handler = async function (event) {
       goal: String(body.goal),
       createdAt: body.createdAt,
       memory: body.memory,
-      settings: body.settings
+      settings: body.settings,
+      connections: body.connections
     });
   } catch (e) {
     return { statusCode: 500, headers: CORS, body: "run_failed " + ((e && e.message) || e) };
