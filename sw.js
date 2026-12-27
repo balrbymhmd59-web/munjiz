@@ -6,7 +6,7 @@
    نداءات الموديل والبحث بتروح للشبكة عادي — مفيش تخزين ليها.
    ============================================================ */
 
-const VERSION = "aeon-v39";
+const VERSION = "aeon-v40";
 const SHELL = [
   "./",
   "index.html",
@@ -64,6 +64,8 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // الموديل والبحث: شبكة فقط
+  // ملف النسخة: شبكة فقط، بلا كاش — عشان التحديث التلقائي يشتغل
+  if (url.pathname.indexOf("version.json") > -1) return;
 
   const refresh = (res) => {
     if (res && res.status === 200) {
