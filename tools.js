@@ -568,7 +568,7 @@
   /* أدوات التطبيقات تعمل عبر خدمة الربط على السيرفر: المتصفح لا يرى
      أي رمز دائم، بل يرسل توكن حساب Firebase، والسيرفر يتولى الباقي.
      في التشغيل على السيرفر (run-background) يُمرَّر توكن المستخدم نفسه. */
-  const CONNECTOR_URL = "https://aeon-server.netlify.app/.netlify/functions/connector";
+  const CONNECTOR_URL = "https://aeon-connector.balrbymhmd59.workers.dev/";
   let CONNECTED = [];
   let TOKEN_FN = null;
 
