@@ -581,13 +581,16 @@
   }
 
   async function userToken() {
+    // توكن Firebase طازج أولًا: أي توكن تاني بيرجّع fs_read_403 من Firestore
+    try {
+      if (window.MunjizCloud && window.MunjizCloud.idToken) {
+        const t = await window.MunjizCloud.idToken(true);
+        if (t) return t;
+      }
+    } catch (e) {}
     if (TOKEN_FN) {
       try { const t = await TOKEN_FN(); if (t) return t; } catch (e) {}
     }
-    try {
-      // توكن طازج دائمًا: التوكن المخزّن قد يكون قارب على الانتهاء فيرفضه Firestore
-      if (window.MunjizCloud && window.MunjizCloud.idToken) return await window.MunjizCloud.idToken(true);
-    } catch (e) {}
     return "";
   }
 
