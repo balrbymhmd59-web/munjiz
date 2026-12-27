@@ -43,6 +43,7 @@
   let unsubs = [];
   let dirty = new Map();
   let timer = null;
+  let connectCheck = null;
   let status = "local";   // local | connecting | syncing | synced | error | off
   let statusNote = "";
   const statusCbs = [];
@@ -286,6 +287,19 @@
     stopSync();
     uid = newUid;
     setStatus("connecting");
+    // أحيانًا تصل أول قراءة من الكاش فقط، فتظل الحالة «يتصل…» بلا نهاية.
+    // نتحقق بقراءة حقيقية من السيرفر ونضبط الحالة على أساسها.
+    if (connectCheck) clearTimeout(connectCheck);
+    connectCheck = setTimeout(async () => {
+      connectCheck = null;
+      if (status !== "connecting" || !db || !uid) return;
+      try {
+        await userDoc().get({ source: "server" });
+        if (status === "connecting") setStatus(navigator.onLine ? "synced" : "local", navigator.onLine ? "" : "offline");
+      } catch (e) {
+        if (status === "connecting") setStatus(navigator.onLine ? "error" : "local", (e && e.code) || "read_failed");
+      }
+    }, 4500);
     let first = {};
     COLLS.forEach((kind) => {
       first[kind] = true;
@@ -302,6 +316,7 @@
     });
     unsubs.push(userDoc().collection("profile").doc("settings").onSnapshot((snap) => {
       if (snap.exists && snap.data().settings) store.applyRemote("settings", "upsert", snap.data().settings);
+      if (!snap.metadata.fromCache && status === "connecting") setStatus("synced");
     }, () => {}));
     publishDirectory(true);
   }
@@ -317,6 +332,7 @@
     uid = null;
     dirty.clear();
     clearTimeout(timer);
+    if (connectCheck) { clearTimeout(connectCheck); connectCheck = null; }
     setStatus("local");
   }
 

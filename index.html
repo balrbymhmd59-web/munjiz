@@ -14,6 +14,22 @@
   <meta name="apple-mobile-web-app-title" content="Aeon" />
   <meta name="application-name" content="Aeon" />
 
+  <!-- المظهر قبل أول رسم: منع وميض الشاشة البيضاء لمستخدم الوضع الغامق -->
+  <script>
+    (function () {
+      try {
+        var reg = JSON.parse(localStorage.getItem("munjiz.accounts") || "{}");
+        var key = "munjiz.v2" + (reg && reg.current ? "@" + reg.current : "");
+        var raw = localStorage.getItem(key);
+        var theme = raw ? (JSON.parse(raw).settings || {}).theme : "";
+        if (theme === "dark") {
+          document.documentElement.dataset.theme = "dark";
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute("content", "#0a0912");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
@@ -22,8 +38,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="fonts.css?v=38" />
-  <link rel="stylesheet" href="styles.css?v=38" />
+  <link rel="stylesheet" href="fonts.css?v=39" />
+  <link rel="stylesheet" href="styles.css?v=39" />
 </head>
 <body>
   <!--
@@ -67,16 +83,16 @@
     </div>
   </div>
 
-  <script src="store.js?v=38"></script>
-  <script src="firebase.js?v=38"></script>
-  <script src="tools.js?v=38"></script>
-  <script src="llm.js?v=38"></script>
-  <script src="agent.js?v=38"></script>
-  <script src="bg.js?v=38"></script>
-  <script src="artifacts.js?v=38"></script>
-  <script src="connectors.js?v=38"></script>
-  <script src="srv.js?v=38"></script>
-  <script src="notify.js?v=38"></script>
-  <script src="app.js?v=38"></script>
+  <script src="store.js?v=39"></script>
+  <script src="firebase.js?v=39"></script>
+  <script src="tools.js?v=39"></script>
+  <script src="llm.js?v=39"></script>
+  <script src="agent.js?v=39"></script>
+  <script src="bg.js?v=39"></script>
+  <script src="artifacts.js?v=39"></script>
+  <script src="connectors.js?v=39"></script>
+  <script src="srv.js?v=39"></script>
+  <script src="notify.js?v=39"></script>
+  <script src="app.js?v=39"></script>
 </body>
 </html>

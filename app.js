@@ -77,7 +77,7 @@
     const t = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = t;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", "#000000");
+    if (meta) meta.setAttribute("content", t === "dark" ? "#0a0912" : "#ffffff");
   }
 
   function toggleTheme() {
@@ -1067,15 +1067,17 @@
     const running = run.status === "running";
     const streaming = live.active && live.runId === run.id && !run.answer;
     const answerText = run.answer || (streaming ? live.text : "") || (running ? run.answerDraft || "" : "");
-    const answerBlock = answerText || streaming
+    const answerBlock = answerText
       ? '<div class="answer"><div class="answer-text' + (streaming ? " streaming" : "") + '" id="answer-' + run.id + '">' +
         answerBody(answerText, !!run.artifact) + "</div></div>"
       : "";
     const ocrUsed = (run.attachments || []).some((a) => a.kind === "image" && a.text);
     const meta = !running && (run.totalMs || run.model || ocrUsed)
-      ? '<p class="small-note">' + (run.totalMs ? "استغرق " + fmtSecs(run.totalMs) : "") +
-        (run.model ? (run.totalMs ? " · " : "") + esc(run.model) : "") +
-        (ocrUsed ? '<br>قُرئت الصورة بتحليل نصي على جهازك — قد يخطئ في الأرقام. مفتاحك الخاص يقرأ الصورة نفسها بدقة أعلى.' : "") + "</p>"
+      ? '<div class="turn-meta">' +
+        (run.totalMs ? '<span class="meta-item">استغرق ' + esc(fmtSecs(run.totalMs)) + "</span>" : "") +
+        (run.model ? '<span class="model-chip" dir="ltr">' + esc(run.model) + "</span>" : "") +
+        (ocrUsed ? '<span class="meta-item">قُرئت الصورة بتحليل نصي على جهازك، وقد يخطئ في الأرقام. مفتاحك الخاص يقرأ الصورة نفسها بدقة أعلى.</span>' : "") +
+        "</div>"
       : "";
     return '<div class="turn" data-run="' + run.id + '">' +
       attachmentsHTML(run) +
@@ -1198,7 +1200,7 @@
           const working = S.chatRuns(c.id).some((r) => r.status === "running");
           const rawPreview = last ? String(last.answer || last.goal || "") : "";
           const preview = rawPreview
-            ? rawPreview.split(/\r?\n/).map((l) => l.replace(/^\s*[-•*]\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean)[0].slice(0, 70)
+            ? (rawPreview.split(/\r?\n/).map((l) => l.replace(/^\s*[-•*]\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean)[0] || "").slice(0, 110)
             : "لا رسائل بعد";
           return '<div class="chat-row">' +
             '<a class="chat-open" href="#/c/' + c.id + '">' +
@@ -1227,8 +1229,22 @@
 
     document.getElementById("c-open").addEventListener("click", () => { closeSheet(); location.hash = "#/c/" + chatId; });
     document.getElementById("c-rename").addEventListener("click", () => {
-      const name = prompt("اسم المحادثة:", chat.title);
-      if (name && name.trim()) { S.renameChat(chatId, name.trim()); closeSheet(); renderChats(); toast("تم التغيير"); }
+      openSheet("إعادة تسمية",
+        '<div class="field"><label>اسم المحادثة</label><input id="rn-name" maxlength="60" value="' + esc(chat.title) + '"></div>' +
+        '<button class="btn-wide" id="rn-save">حفظ الاسم</button>');
+      const inp = document.getElementById("rn-name");
+      if (inp) { try { inp.focus(); inp.select(); } catch (e) {} }
+      const commit = () => {
+        const v = inp ? inp.value.trim() : "";
+        if (!v) { toast("اكتب اسمًا للمحادثة"); return; }
+        S.renameChat(chatId, v);
+        closeSheet();
+        renderChats();
+        toast("تم التغيير");
+      };
+      const saveBtn = document.getElementById("rn-save");
+      if (saveBtn) saveBtn.addEventListener("click", commit);
+      if (inp) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } });
     });
     document.getElementById("c-delete").addEventListener("click", () => {
       if (!confirm("حذف «" + chat.title + "» وكل رسائلها؟")) return;
@@ -1442,6 +1458,22 @@
     });
   }
 
+  // صور مصغّرة حقيقية في قائمة المعاينات: نفس المستند في إطار صغير بلا سكربتات
+  const MAX_THUMBS = 8;
+  function hydrateThumbs(root) {
+    if (!root) return;
+    const frames = Array.prototype.slice.call(root.querySelectorAll("iframe[data-thumb]"));
+    frames.forEach((fr, i) => {
+      const art = S.getArtifact(fr.dataset.thumb);
+      if (i >= MAX_THUMBS || !art) {
+        if (fr.parentNode) fr.parentNode.classList.add("no-thumb");
+        fr.remove();
+        return;
+      }
+      fr.srcdoc = A.docFor(art.code, art.kind);
+    });
+  }
+
   function artifactHTML(run) {
     if (!run || !run.artifact) return "";
     const art = S.getArtifact(run.artifact);
@@ -1627,7 +1659,7 @@
     view.innerHTML = list.length
       ? '<div class="art-grid">' + list.map((a) =>
           '<div class="art-row" data-art-open="' + a.id + '">' +
-            '<div class="art-thumb ' + (a.kind === "svg" ? "svg" : "html") + '"><span>' + ICON.play + "</span></div>" +
+            '<div class="art-thumb ' + (a.kind === "svg" ? "svg" : "html") + '"><iframe data-thumb="' + a.id + '" tabindex="-1" aria-hidden="true" sandbox="" loading="lazy"></iframe><span class="art-thumb-play">' + ICON.play + "</span></div>" +
             '<div class="art-row-txt"><b>' + esc(a.title) + "</b><small>" +
               (a.saved ? "محفوظة · " : "") + (a.kind === "svg" ? "SVG" : "HTML") + " · " + esc(fmtTime(a.at)) + "</small></div>" +
             '<button type="button" class="art-row-btn" data-art-dl="' + a.id + '" aria-label="تنزيل">' + ICON.down + "</button>" +
@@ -1637,6 +1669,7 @@
 
     document.getElementById("menu-btn").addEventListener("click", openMenu);
     hydratePreviews(view);
+    hydrateThumbs(view);
   }
 
 
@@ -2173,6 +2206,7 @@
         fr.onload = () => {
           try {
             const res = S.importAll(JSON.parse(String(fr.result)), mode);
+            try { S.syncAll(); if (window.MunjizCloud && window.MunjizCloud.pushNow) window.MunjizCloud.pushNow(); } catch (e) {}
             closeSheet();
             route();
             toast("تم الاستيراد: " + res.chats + " " + arCount(res.chats, "محادثات", "محادثة"));
