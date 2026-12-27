@@ -12,7 +12,7 @@
    ============================================================ */
 
 (function () {
-  const PROXY = "https://aeon-server.netlify.app/.netlify/functions/connector";
+  const PROXY = "https://aeon-connector.balrbymhmd59.workers.dev/";
 
   /* ---------- قائمة التطبيقات المعروضة في شاشة الربط ---------- */
 
