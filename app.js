@@ -181,13 +181,29 @@
 
   /* ---------------- الشيت ---------------- */
 
+  let sheetCloseTimer = null;
+
   function openSheet(title, html) {
     if (authState !== "in") { renderGate(); return; }
+    // لو الشيت بيتقفل ومفتوح واحد جديد: نلغي حركة الإغلاق فورًا
+    if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
+    sheet.classList.remove("closing");
     sheetTitle.textContent = title;
     sheetBody.innerHTML = html;
     sheet.hidden = false;
   }
-  const closeSheet = () => { sheet.hidden = true; };
+  // الإغلاق بحركة قصيرة، ومن غير ما يأخر أي تنقل: closeSheet(true) يقفل على طول
+  const closeSheet = (instant) => {
+    if (sheet.hidden) return;
+    if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
+    if (instant) { sheet.classList.remove("closing"); sheet.hidden = true; return; }
+    sheet.classList.add("closing");
+    sheetCloseTimer = setTimeout(() => {
+      sheetCloseTimer = null;
+      sheet.classList.remove("closing");
+      sheet.hidden = true;
+    }, 170);
+  };
   sheet.addEventListener("click", (e) => { if (e.target.closest("[data-close-sheet]")) closeSheet(); });
 
   /* ---------------- القائمة ---------------- */
@@ -1786,7 +1802,7 @@
 
   /** شاشة الدخول الإجبارية: مفيش قائمة ولا رجوع ولا أي محتوى */
   function renderGate() {
-    closeSheet();
+    closeSheet(true);
     composer.hidden = true;
     const ab = document.getElementById("attach-bar");
     if (ab) ab.hidden = true;
@@ -2454,6 +2470,60 @@
     const open = e.target.closest("[data-art-open]");
     if (open) { openArtifactFull(open.dataset.artOpen, "p"); return; }
   });
+
+  /* ---------------- إيماءات الأزرار ----------------
+     لكل زر إيماءة تناسب وظيفته. الحركة ما بتأخّر أي تنفيذ: الأكشن
+     بيشتغل الأول، وبعدين نضيف كلاس الحركة (transform/opacity فقط).
+     الترتيب مهم: الأكثر تحديدًا الأول. */
+  const MOTION = [
+    ["#send-btn", "an-send"],                 // يضغط وينطلق
+    [".art-row-btn.danger", "an-shrink"],     // حذف: ينكمش ويستقر
+    [".snip-actions .danger", "an-shrink"],
+    [".proj-head button", "an-shrink"],
+    [".mem-item button", "an-shrink"],
+    [".att-x", "an-shrink"],
+    ["[data-conn-off]", "an-shrink"],
+    ["[data-art-dl]", "an-down"],              // تنزيل: نزلة صغيرة
+    ["[data-af-act='dl']", "an-down"],
+    ["#bk-export", "an-down"],
+    ["#af-dl", "an-down"],
+    ["#adm-refresh", "an-spin"],               // تحديث: دورة
+    ["[data-af-act='reload']", "an-spin"],
+    [".code-copy", "an-pop"],                 // نسخ: نبضة تأكيد
+    ["[data-snip-copy]", "an-pop"],
+    ["#af-copy", "an-pop"],
+    [".seg button", "an-snap"],               // مفتاح: تجاوز خفيف
+    [".code-tabs button", "an-snap"],
+    [".art-seg button", "an-snap"],
+    ["[data-conn-on]", "an-snap"],
+    [".chat-open", "an-nudge"],                // صف محادثة: يتقدم ناحية البداية
+    [".chat-more", "an-tap"],
+    [".round-btn", "an-tap"],                  // أزرار دائرية
+    [".art-actions button", "an-tap"],
+    [".art-tools button", "an-tap"],
+    [".art-row-btn", "an-tap"],
+    [".code-chips button", "an-tap"],
+    [".step-line", "an-tap"],
+    [".btn-wide", "an-press"],                 // زر أساسي عريض
+    [".btn-check", "an-press"],
+    [".btn-google", "an-press"],
+    [".acc-forgot", "an-press"]
+  ];
+
+  document.addEventListener("click", (e) => {
+    const target = e.target && e.target.closest ? e.target : null;
+    if (!target) return;
+    for (let i = 0; i < MOTION.length; i++) {
+      const el = target.closest(MOTION[i][0]);
+      if (!el) continue;
+      const name = MOTION[i][1];
+      el.classList.remove(name);
+      void el.offsetWidth;            // إعادة تشغيل الحركة على نفس العنصر
+      el.classList.add(name);
+      el.addEventListener("animationend", () => el.classList.remove(name), { once: true });
+      break;
+    }
+  }, true);
 
   window.addEventListener("hashchange", route);
 
