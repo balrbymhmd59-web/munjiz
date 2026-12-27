@@ -372,7 +372,8 @@
     memory: "notes", scratchpad: "notes", note: "notes", ملاحظات: "notes",
     time: "clock", date: "clock", وقت: "clock",
     drive: "google_drive", gmail: "google_gmail", calendar: "google_calendar",
-    درايف: "google_drive", جيميل: "google_gmail", تقويم: "google_calendar"
+    درايف: "google_drive", جيميل: "google_gmail", تقويم: "google_calendar",
+    github: "github_repos", git: "github_repos", repo: "github_read", repos: "github_repos"
   };
 
   // الموديلات أحيانًا بتبعت "search{query}" أو "calc (2450*0.17)" — بنصلّحها
@@ -460,7 +461,9 @@
     const sig = {
       google_drive: "google_drive{action:search|read, query, fileId}",
       google_gmail: "google_gmail{action:search|read|send, query, messageId, to, subject, body}",
-      google_calendar: "google_calendar{action:list|create, days, title, start, end, location}"
+      google_calendar: "google_calendar{action:list|create, days, title, start, end, location}",
+      github_repos: "github_repos{}",
+      github_read: "github_read{repo:owner/name, path}"
     };
     return "أدوات تطبيقات مربوطة بالمستخدم (استخدمها لطلباتها بدل التخمين): " +
       list.map((n) => sig[n] || n).join(" ");
