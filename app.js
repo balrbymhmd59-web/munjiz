@@ -175,7 +175,8 @@
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/></svg>',
     cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17.5h9.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 7 17.5z"/></svg>',
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9.2 12.2l2 2 3.6-3.8"/></svg>',
-    flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16"/><path d="M6 5h11l-2 3.5L17 12H6z"/></svg>'
+    flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16"/><path d="M6 5h11l-2 3.5L17 12H6z"/></svg>',
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L11.7 7.3"/><path d="M13.5 10.5a3.5 3.5 0 0 0-5 0L6 13a3.5 3.5 0 0 0 5 5l1.3-1.3"/></svg>'
   };
 
   /* ---------------- الشيت ---------------- */
@@ -210,6 +211,8 @@
         : "") +
       '<button class="menu-item" id="m-account"><span class="ico">' + ICON.user + "</span>الحساب<small>" +
         esc(accountLabel()) + "</small></button>" +
+      '<button class="menu-item" id="m-conn"><span class="ico">' + ICON.link + "</span>الربط<small>" +
+        (connCount() ? connCount() + " مربوط" : "›") + "</small></button>" +
       '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة Aeon<small>" + stats.memory + "</small></button>" +
       '<button class="menu-item" id="m-theme"><span class="ico">' + ICON.theme + "</span>المظهر" +
       "<small>" + (dark ? "غامق" : "فاتح") + "</small></button>" +
@@ -232,6 +235,8 @@
     if (admItem) admItem.addEventListener("click", () => { closeSheet(); location.hash = "#/admin"; });
     document.getElementById("m-feedback").addEventListener("click", () => { closeSheet(); openFeedback(); });
     document.getElementById("m-account").addEventListener("click", () => { closeSheet(); location.hash = "#/account"; });
+    const connItem = document.getElementById("m-conn");
+    if (connItem) connItem.addEventListener("click", () => { closeSheet(); location.hash = "#/connectors"; });
     document.getElementById("m-memory").addEventListener("click", openMemory);
     document.getElementById("m-theme").addEventListener("click", () => { toggleTheme(); closeSheet(); });
     document.getElementById("m-settings").addEventListener("click", openSettings);
@@ -2236,6 +2241,123 @@
 
   /* ---------------- التوجيه ---------------- */
 
+  /* ---------------- الربط بتطبيقات خارجية ---------------- */
+
+  function connCount() {
+    const AC = window.AeonConn;
+    return AC ? AC.connectedIds().length : 0;
+  }
+
+  let connFetched = false;
+  let connBusy = false;
+
+  function connCard(p) {
+    const AC = window.AeonConn;
+    const st = AC ? AC.info(p.id) : null;
+    const on = !!(st && st.status === "connected");
+    const ready = AC ? AC.isReady(p.id) : false;
+    const chip = on
+      ? '<span class="conn-chip ok">مربوط</span>'
+      : p.soon
+      ? '<span class="conn-chip">قريبًا</span>'
+      : ready
+      ? '<span class="conn-chip">غير مربوط</span>'
+      : '<span class="conn-chip wait">بانتظار الإعداد</span>';
+
+    let action = "";
+    if (on) {
+      action = '<button class="btn-check" data-conn-off="' + esc(p.id) + '">فصل الحساب</button>';
+    } else if (!p.soon) {
+      action = '<button class="btn-wide" data-conn-on="' + esc(p.id) + '"' + (ready ? "" : " disabled") + ">ربط " + esc(p.name) + "</button>" +
+        (ready ? "" : '<p class="hint">يحتاج إعدادًا لمرة واحدة على حسابك، ثم يعمل.</p>');
+    }
+
+    return '<div class="conn-card">' +
+      '<div class="conn-head">' +
+        '<span class="conn-logo" style="background:' + esc(p.color) + '">' + esc(String(p.name).charAt(0)) + "</span>" +
+        '<div class="conn-id"><b>' + esc(p.name) + "</b><small>" + esc(p.sub) + "</small></div>" +
+        chip +
+      "</div>" +
+      '<p class="conn-what">' + esc(p.what) + "</p>" +
+      (on && st && st.account ? '<p class="conn-acc">الحساب: ' + esc(st.account) + "</p>" : "") +
+      (p.soon ? '<p class="hint">سيكون متاحًا بعد إعداد تطبيق GitHub على حسابك.</p>' : "") +
+      action +
+      "</div>";
+  }
+
+  function renderConnectors() {
+    if (authState !== "in") { renderGate(); return; }
+    composer.hidden = true;
+
+    const AC = window.AeonConn;
+    const res = AC ? AC.takeResult() : null;
+    if (res) {
+      if (res.ok) {
+        toast("تم ربط " + AC.label(res.provider) + (res.account ? " — " + res.account : ""));
+      } else {
+        toast("لم يكتمل الربط. جرّب مرة أخرى.");
+      }
+    }
+
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
+      '<div class="title"><b>الربط</b><span>تطبيقات خارجية</span></div>' +
+      '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
+
+    const list = AC ? AC.providers : [];
+    view.innerHTML =
+      '<p class="acc-note">' + ICON.link +
+        "<span>اربط حسابك مرة واحدة، وبعدها يستطيع Aeon أن يقرأ من التطبيق وينفّذ فيه داخل المحادثة. " +
+        "يمكنك فصل أي تطبيق في أي وقت.</span></p>" +
+      '<div class="conn-list">' + list.map(connCard).join("") + "</div>" +
+      '<p class="hint" style="margin-top:20px">الرموز محفوظة مشفّرة على السيرفر، ولا تُرسل إلى المتصفح. ' +
+      'فصل التطبيق يلغي الإذن عند المزوّد ويحذف الرمز.</p>';
+
+    document.getElementById("menu-btn").addEventListener("click", openMenu);
+
+    view.querySelectorAll("[data-conn-on]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        if (connBusy || !AC) return;
+        connBusy = true;
+        b.disabled = true;
+        b.textContent = "جارٍ التحويل…";
+        try {
+          await AC.connect(b.dataset.connOn);
+        } catch (e) {
+          connBusy = false;
+          b.disabled = false;
+          b.textContent = "ربط " + AC.label(b.dataset.connOn);
+          toast((e && e.message_ar) || "تعذّر بدء الربط الآن.");
+        }
+      });
+    });
+
+    view.querySelectorAll("[data-conn-off]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const id = b.dataset.connOff;
+        if (connBusy || !AC) return;
+        if (!confirm("فصل " + AC.label(id) + "؟ سيتوقف Aeon عن قراءة بياناته حتى تربطه من جديد.")) return;
+        connBusy = true;
+        b.disabled = true;
+        try {
+          await AC.disconnect(id);
+          toast("تم فصل " + AC.label(id));
+        } catch (e) {
+          toast("تعذّر الفصل الآن.");
+        }
+        connBusy = false;
+        renderConnectors();
+      });
+    });
+
+    if (!connFetched && AC) {
+      connFetched = true;
+      AC.load(true).then(() => {
+        if ((location.hash || "").startsWith("#/connectors")) renderConnectors();
+      });
+    }
+  }
+
   function route() {
     if (authState !== "in") { renderGate(); return; }
     const hash = location.hash || "#/new";
@@ -2250,6 +2372,7 @@
     if (hash.startsWith("#/code")) { renderCode(); return; }
     if (hash.startsWith("#/artifacts")) { renderArtifacts(); return; }
     if (hash.startsWith("#/account")) { renderAccount(); return; }
+    if (hash.startsWith("#/connectors")) { renderConnectors(); return; }
     if (hash.startsWith("#/admin")) { renderAdmin(); return; }
     renderHome();
   }
@@ -2380,7 +2503,10 @@
       authState = p ? "in" : "out";
       if (!p) { accMode.mode = "in"; accMode.error = ""; accMode.notice = ""; }
       route();
-      if (p) autoResume();
+      if (p) {
+        autoResume();
+        if (window.AeonConn) window.AeonConn.load();
+      }
     });
     C.onStatus(() => {
       if (authState === "in" && (location.hash || "").startsWith("#/account")) route();

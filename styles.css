@@ -752,3 +752,37 @@ input, textarea, select { font-family: inherit; }
   font-weight: 600;
   color: var(--muted);
 }
+
+/* ---------- شاشة الربط (Connectors) ---------- */
+.conn-list { display: grid; gap: 14px; margin-top: 4px; }
+
+.conn-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px 16px 14px;
+}
+.conn-head { display: flex; align-items: center; gap: 12px; }
+.conn-logo {
+  width: 38px; height: 38px; border-radius: 11px;
+  display: grid; place-items: center;
+  color: #fff; font-weight: 700; font-size: 17px;
+  flex: 0 0 auto;
+}
+.conn-id { flex: 1; min-width: 0; }
+.conn-id b { display: block; font-size: 14.5px; font-weight: 600; }
+.conn-id small { color: var(--dim); font-size: 11.5px; font-weight: 500; }
+
+.conn-chip {
+  font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+  background: var(--bg); color: var(--muted); border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.conn-chip.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.conn-chip.wait { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent-2) 35%, transparent); }
+
+.conn-what { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; line-height: 1.7; }
+.conn-acc { font-size: 12px; color: var(--dim); margin: 6px 0 0; direction: ltr; text-align: right; }
+.conn-card .btn-wide, .conn-card .btn-check { margin-top: 12px; }
+.conn-card .btn-wide[disabled] { opacity: .55; }
+.conn-card .hint { margin-top: 8px; }

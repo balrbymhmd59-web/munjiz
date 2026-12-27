@@ -370,7 +370,9 @@
     web_search: "search", google: "search", بحث: "search",
     read: "fetch", browse: "fetch", open: "fetch", قراءة: "fetch",
     memory: "notes", scratchpad: "notes", note: "notes", ملاحظات: "notes",
-    time: "clock", date: "clock", وقت: "clock"
+    time: "clock", date: "clock", وقت: "clock",
+    drive: "google_drive", gmail: "google_gmail", calendar: "google_calendar",
+    درايف: "google_drive", جيميل: "google_gmail", تقويم: "google_calendar"
   };
 
   // الموديلات أحيانًا بتبعت "search{query}" أو "calc (2450*0.17)" — بنصلّحها
@@ -392,6 +394,9 @@
     if (tool === "search" && !a.query) a.query = a.q || hint || "";
     if (tool === "fetch" && !a.url) a.url = a.link || hint || "";
     if (tool === "notes" && !a.action) a.action = a.text ? "save" : "read";
+    if (tool === "google_drive" && !a.action) a.action = a.fileId || a.id ? "read" : "search";
+    if (tool === "google_gmail" && !a.action) a.action = a.messageId || a.id ? "read" : (a.to ? "send" : "search");
+    if (tool === "google_calendar" && !a.action) a.action = a.title ? "create" : "list";
     return a;
   }
 
@@ -441,12 +446,51 @@
 
   const JSON_SUFFIX = '\n\nأعد JSON فقط بلا أي كلام آخر، بالشكل: {"steps":[{"title":"...","tool":"calc","args":{"expression":"..."}}]}';
 
+  /* أدوات التطبيقات المربوطة: تظهر في التعليمات وفي نداء الخطة
+     فقط بعد أن يربط المستخدم التطبيق. */
+  function connectedToolNames() {
+    const T = window.MunjizTools;
+    const all = (T && T.names) || [];
+    return all.filter((n) => n.indexOf("google_") === 0 || n.indexOf("github_") === 0);
+  }
+
+  function connectorHint() {
+    const list = connectedToolNames();
+    if (!list.length) return "";
+    const sig = {
+      google_drive: "google_drive{action:search|read, query, fileId}",
+      google_gmail: "google_gmail{action:search|read|send, query, messageId, to, subject, body}",
+      google_calendar: "google_calendar{action:list|create, days, title, start, end, location}"
+    };
+    return "أدوات تطبيقات مربوطة بالمستخدم (استخدمها لطلباتها بدل التخمين): " +
+      list.map((n) => sig[n] || n).join(" ");
+  }
+
+  function planSys() {
+    const hint = connectorHint();
+    return hint ? PLAN_SYS + "\n" + hint : PLAN_SYS;
+  }
+
+  function adaptSys() {
+    const hint = connectorHint();
+    return hint ? ADAPT_SYS + "\n" + hint : ADAPT_SYS;
+  }
+
+  function planTool() {
+    const tool = JSON.parse(JSON.stringify(PLAN_TOOL));
+    try {
+      const names = (window.MunjizTools && window.MunjizTools.names) || [];
+      if (names.length) tool.function.parameters.properties.steps.items.properties.tool.enum = names;
+    } catch (e) {}
+    return tool;
+  }
+
   // خطة عبر موديل نصي بيرجع JSON (الأسرع في القياس)
   async function planByJSON(p, goal, ctrl, plain, memory) {
     const body = {
       model: p.model,
       messages: [
-        { role: "system", content: PLAN_SYS + JSON_SUFFIX },
+        { role: "system", content: planSys() + JSON_SUFFIX },
         { role: "user", content: goalWithMemory(goal, memory) }
       ],
       max_tokens: 500,
@@ -475,8 +519,8 @@
   async function planByTool(p, goal, ctrl, memory) {
     const data = await post(p.url, {
       model: p.model,
-      messages: [{ role: "system", content: PLAN_SYS }, { role: "user", content: goalWithMemory(goal, memory) }],
-      tools: [PLAN_TOOL],
+      messages: [{ role: "system", content: planSys() }, { role: "user", content: goalWithMemory(goal, memory) }],
+      tools: [planTool()],
       tool_choice: { type: "function", function: { name: "set_plan" } },
       max_tokens: 500,
       temperature: 0.2
@@ -550,7 +594,7 @@
       try {
         const data = await post(KILO, {
           model: m,
-          messages: [{ role: "system", content: ADAPT_SYS }, { role: "user", content: lines.join("\n") }],
+          messages: [{ role: "system", content: adaptSys() }, { role: "user", content: lines.join("\n") }],
           tools: tools,
           max_tokens: 500,
           temperature: 0.2

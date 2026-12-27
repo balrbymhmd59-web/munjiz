@@ -563,6 +563,149 @@
     }
   };
 
+  /* ---------------- 7) التطبيقات المربوطة (Google وغيرها) ---------------- */
+
+  /* أدوات التطبيقات تعمل عبر خدمة الربط على السيرفر: المتصفح لا يرى
+     أي رمز دائم، بل يرسل توكن حساب Firebase، والسيرفر يتولى الباقي.
+     في التشغيل على السيرفر (run-background) يُمرَّر توكن المستخدم نفسه. */
+  const CONNECTOR_URL = "https://aeon-server.netlify.app/.netlify/functions/connector";
+  let CONNECTED = [];
+  let TOKEN_FN = null;
+
+  function setConnected(list) {
+    CONNECTED = (Array.isArray(list) ? list : []).map(String);
+  }
+
+  function setTokenProvider(fn) {
+    TOKEN_FN = typeof fn === "function" ? fn : null;
+  }
+
+  async function userToken() {
+    if (TOKEN_FN) {
+      try { const t = await TOKEN_FN(); if (t) return t; } catch (e) {}
+    }
+    try {
+      if (window.MunjizCloud && window.MunjizCloud.idToken) return await window.MunjizCloud.idToken();
+    } catch (e) {}
+    return "";
+  }
+
+  async function connectorCall(provider, op, args) {
+    const name = provider === "google" ? "Google" : provider === "github" ? "GitHub" : provider;
+    if (CONNECTED.indexOf(provider) < 0) {
+      return {
+        ok: false,
+        text: "حساب " + name + " غير مربوط بـAeon. اطلب من المستخدم ربطه من «القائمة ← الربط»، ثم أعد المحاولة."
+      };
+    }
+    const token = await userToken();
+    if (!token) return { ok: false, text: "تعذّر التحقق من حساب المستخدم الآن. أعد المحاولة بعد قليل." };
+    try {
+      const res = await fetchTimeout(CONNECTOR_URL, 40000, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: token, action: "call", provider: provider, op: op, args: args || {} })
+      });
+      const j = await res.json().catch(() => null);
+      if (!j) return { ok: false, text: "لم يصل رد من خدمة الربط. أعد المحاولة." };
+      const text = String(j.text || j.message || "");
+      return { ok: !!j.ok, text: text || (j.ok ? "تم." : "تعذّر تنفيذ الطلب.") };
+    } catch (e) {
+      return { ok: false, text: "تعذّر الوصول إلى خدمة الربط: " + ((e && e.message) || e) };
+    }
+  }
+
+  const CONNECTOR_TOOLS = {
+    google_drive: {
+      name: "google_drive",
+      label: "درايف",
+      hint: "ملفات جوجل درايف",
+      needs: "google",
+      schema: {
+        type: "function",
+        function: {
+          name: "google_drive",
+          description:
+            "جوجل درايف: البحث عن ملفات أو قراءة محتوى ملف. استخدم action=search أولًا للحصول على المعرّف، ثم action=read مع fileId.",
+          parameters: {
+            type: "object",
+            properties: {
+              action: { type: "string", enum: ["search", "read"], description: "بحث أو قراءة" },
+              query: { type: "string", description: "كلمة في اسم الملف (مع search)" },
+              fileId: { type: "string", description: "معرّف الملف (مع read)" }
+            },
+            required: ["action"]
+          }
+        }
+      },
+      describe: (a) => (a && a.action === "read" ? "قراءة ملف من درايف: " + String((a && a.fileId) || "") : "البحث في درايف عن: " + String((a && a.query) || "الأحدث")),
+      run: (a) => connectorCall("google", (a && a.action === "read") ? "drive.read" : "drive.search", a)
+    },
+    google_gmail: {
+      name: "google_gmail",
+      label: "جيميل",
+      hint: "رسائل جيميل",
+      needs: "google",
+      schema: {
+        type: "function",
+        function: {
+          name: "google_gmail",
+          description:
+            "جيميل: البحث في الرسائل، أو قراءة رسالة، أو إرسال رسالة. للقراءة استخدم action=read مع messageId من نتائج البحث. للإرسال يلزم to و subject و body.",
+          parameters: {
+            type: "object",
+            properties: {
+              action: { type: "string", enum: ["search", "read", "send"], description: "بحث أو قراءة أو إرسال" },
+              query: { type: "string", description: "بحث جيميل، مثل from:someone أو كلمة" },
+              messageId: { type: "string", description: "معرّف الرسالة (مع read)" },
+              to: { type: "string", description: "بريد المستلم (مع send)" },
+              subject: { type: "string", description: "موضوع الرسالة (مع send)" },
+              body: { type: "string", description: "نص الرسالة (مع send)" }
+            },
+            required: ["action"]
+          }
+        }
+      },
+      describe: (a) => {
+        const act = (a && a.action) || "search";
+        if (act === "send") return "إرسال بريد إلى: " + String((a && a.to) || "");
+        if (act === "read") return "قراءة رسالة جيميل: " + String((a && a.messageId) || "");
+        return "البحث في جيميل عن: " + String((a && a.query) || "الأحدث");
+      },
+      run: (a) => connectorCall("google", (a && a.action === "read") ? "gmail.read" : (a && a.action === "send") ? "gmail.send" : "gmail.search", a)
+    },
+    google_calendar: {
+      name: "google_calendar",
+      label: "الكالندر",
+      hint: "مواعيد جوجل",
+      needs: "google",
+      schema: {
+        type: "function",
+        function: {
+          name: "google_calendar",
+          description:
+            "تقويم جوجل: عرض المواعيد القادمة، أو إنشاء موعد جديد. للإنشاء يلزم title و start بصيغة ISO مثل 2026-12-28T10:00:00.",
+          parameters: {
+            type: "object",
+            properties: {
+              action: { type: "string", enum: ["list", "create"], description: "عرض أو إنشاء" },
+              days: { type: "number", description: "عدد الأيام القادمة (مع list، الافتراضي 7)" },
+              title: { type: "string", description: "عنوان الموعد (مع create)" },
+              start: { type: "string", description: "بداية الموعد ISO (مع create)" },
+              end: { type: "string", description: "نهاية الموعد ISO (اختياري)" },
+              location: { type: "string", description: "مكان الموعد (اختياري)" }
+            },
+            required: ["action"]
+          }
+        }
+      },
+      describe: (a) => (a && a.action === "create" ? "إنشاء موعد: " + String((a && a.title) || "") : "عرض مواعيد التقويم"),
+      run: (a) => connectorCall("google", (a && a.action === "create") ? "calendar.create" : "calendar.list", a)
+    }
+  };
+
+  Object.keys(CONNECTOR_TOOLS).forEach((k) => { TOOLS[k] = CONNECTOR_TOOLS[k]; });
+
   // تنفيذ أداة بالاسم مع حماية من الأخطاء
   async function run(name, args) {
     const tool = TOOLS[name];
@@ -575,12 +718,20 @@
     }
   }
 
+  // أدوات التطبيقات تظهر للموديل فقط بعد ربط التطبيق
+  function toolNames() {
+    return Object.keys(TOOLS).filter((k) => !TOOLS[k].needs || CONNECTED.indexOf(TOOLS[k].needs) >= 0);
+  }
+
   const api = {
     TOOLS: TOOLS,
-    names: Object.keys(TOOLS),
-    schemas: Object.keys(TOOLS).map((k) => TOOLS[k].schema),
+    get names() { return toolNames(); },
+    get schemas() { return toolNames().map((k) => TOOLS[k].schema); },
     FINISH_SCHEMA: FINISH_SCHEMA,
     PLAN_SCHEMA: PLAN_SCHEMA,
+    setConnected: setConnected,
+    setTokenProvider: setTokenProvider,
+    connected: () => CONNECTED.slice(),
     run: run,
     describe(name, args) {
       const t = TOOLS[name];

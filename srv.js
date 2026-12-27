@@ -45,7 +45,9 @@
       idToken: token,
       memory: (S().memory() || []).map((m) => m.text).slice(0, 20),
       // مفتاح المستخدم ما بيتبعتش للسيرفر أبدًا — السيرفر بيستخدم مفتاحه الخاص
-      settings: { maxSteps: s.maxSteps, quality: s.quality }
+      settings: { maxSteps: s.maxSteps, quality: s.quality },
+      // التطبيقات المربوطة: عشان أدواتها تشتغل في التشغيل على السيرفر
+      connections: (window.AeonConn && window.AeonConn.connectedIds) ? window.AeonConn.connectedIds() : []
     };
     try {
       // no-cors: الطلب بيتبعت ومش محتاجين نقرا الرد (السيرفر بيرجّع 202)

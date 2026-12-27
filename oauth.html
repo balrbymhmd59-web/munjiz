@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Aeon — إتمام الربط</title>
+  <meta name="robots" content="noindex" />
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; place-items: center;
+      background: #fff; color: #111214;
+      font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      line-height: 1.8; padding: 24px;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0a0912; color: #f4f2fb; }
+      .card { background: #161426; }
+      a { color: #8b7bff; }
+    }
+    .card {
+      max-width: 420px; width: 100%; background: #f5f5f6; border-radius: 22px;
+      padding: 26px 22px; text-align: center;
+    }
+    .dot {
+      width: 34px; height: 34px; margin: 0 auto 14px; border-radius: 50%;
+      border: 3px solid rgba(91, 87, 209, .25); border-top-color: #5b57d1;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h1 { font-size: 17px; margin: 0 0 8px; font-weight: 600; }
+    p { margin: 0; font-size: 13.5px; color: #6c7076; }
+    a { color: #5b57d1; font-weight: 600; text-decoration: none; display: inline-block; margin-top: 16px; font-size: 13.5px; }
+    .ok .dot { border: 3px solid #12896a; animation: none; position: relative; }
+    .ok .dot::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; color: #12896a; font-size: 18px; }
+    .err .dot { border: 3px solid #c0392b; animation: none; position: relative; }
+    .err .dot::after { content: "!"; position: absolute; inset: 0; display: grid; place-items: center; color: #c0392b; font-size: 18px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="dot"></div>
+    <h1 id="title">جارٍ إتمام الربط…</h1>
+    <p id="note">لا تغلق الصفحة.</p>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script>
+  (function () {
+    var CONFIG = {
+      apiKey: "AIzaSyAQZv64VtGUb2_xTAHeaWdMrSdNrK9L2rw",
+      authDomain: "munjiz-cfdc5.firebaseapp.com",
+      projectId: "munjiz-cfdc5",
+      storageBucket: "munjiz-cfdc5.firebasestorage.app",
+      messagingSenderId: "292349292378",
+      appId: "1:292349292378:web:7cc4ba45f0471338040d63"
+    };
+    var PROXY = "https://aeon-server.netlify.app/.netlify/functions/connector";
+    var card = document.getElementById("card");
+    var titleEl = document.getElementById("title");
+    var noteEl = document.getElementById("note");
+
+    function done(ok, title, note) {
+      card.className = "card " + (ok ? "ok" : "err");
+      titleEl.textContent = title;
+      noteEl.textContent = note || "";
+      var a = document.createElement("a");
+      a.href = "./#/connectors";
+      a.textContent = "الرجوع إلى Aeon";
+      card.appendChild(a);
+      if (ok) setTimeout(function () { location.replace("./#/connectors"); }, 1200);
+    }
+
+    function pending() {
+      try { return JSON.parse(sessionStorage.getItem("aeon_conn_pending") || "null"); } catch (e) { return null; }
+    }
+
+    function saveResult(obj) {
+      try { sessionStorage.setItem("aeon_conn_result", JSON.stringify(obj)); } catch (e) {}
+      try { sessionStorage.removeItem("aeon_conn_pending"); } catch (e) {}
+    }
+
+    var q = new URLSearchParams(location.search);
+    var provider = (pending() && pending().provider) || q.get("provider") || "google";
+    var state = q.get("state") || "";
+    var code = q.get("code") || "";
+    var err = q.get("error") || "";
+
+    if (err) {
+      saveResult({ ok: false, provider: provider, error: err });
+      done(false, "لم يكتمل الربط", "لم تمنح الإذن للتطبيق. يمكنك المحاولة مرة أخرى من شاشة الربط.");
+      return;
+    }
+    if (!code) {
+      done(false, "رابط غير مكتمل", "افتح شاشة الربط من داخل Aeon وابدأ الربط من هناك.");
+      return;
+    }
+
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(CONFIG);
+    } catch (e) {
+      done(false, "تعذّر تحميل الحساب", "تحقّق من الاتصال ثم أعد المحاولة.");
+      return;
+    }
+    var auth = firebase.auth();
+
+    var settled = false;
+    auth.onAuthStateChanged(function (u) {
+      if (settled) return;
+      settled = true;
+      if (!u) {
+        done(false, "يلزم تسجيل الدخول", "افتح Aeon وسجّل الدخول، ثم أعد المحاولة من شاشة الربط.");
+        return;
+      }
+      u.getIdToken().then(function (idToken) {
+        return fetch(PROXY, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken: idToken, action: "callback", provider: provider, code: code, state: state })
+        });
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          return { ok: res.ok, data: j };
+        });
+      }).then(function (r) {
+        if (r.ok && r.data && r.data.ok) {
+          saveResult({ ok: true, provider: provider, account: r.data.account || "" });
+          done(true, "تم الربط بنجاح", r.data.account ? "الحساب: " + r.data.account : "");
+          return;
+        }
+        var msg = (r.data && r.data.message) || "تعذّر إتمام الربط. أعد المحاولة من شاشة الربط.";
+        saveResult({ ok: false, provider: provider, error: (r.data && r.data.error) || "failed", message: msg });
+        done(false, "لم يكتمل الربط", msg);
+      }).catch(function () {
+        saveResult({ ok: false, provider: provider, error: "network" });
+        done(false, "تعذّر الاتصال", "تحقّق من الشبكة ثم أعد المحاولة من شاشة الربط.");
+      });
+    });
+  })();
+  </script>
+</body>
+</html>
