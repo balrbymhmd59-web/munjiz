@@ -585,7 +585,8 @@
       try { const t = await TOKEN_FN(); if (t) return t; } catch (e) {}
     }
     try {
-      if (window.MunjizCloud && window.MunjizCloud.idToken) return await window.MunjizCloud.idToken();
+      // توكن طازج دائمًا: التوكن المخزّن قد يكون قارب على الانتهاء فيرفضه Firestore
+      if (window.MunjizCloud && window.MunjizCloud.idToken) return await window.MunjizCloud.idToken(true);
     } catch (e) {}
     return "";
   }
@@ -608,6 +609,19 @@
       });
       const j = await res.json().catch(() => null);
       if (!j) return { ok: false, text: "لم يصل رد من خدمة الربط. أعد المحاولة." };
+      // رفض صلاحية عند قراءة مستند الاتصال: نعيد مرة واحدة بتوكن جديد
+      if (!j.ok && /fs_read_403/.test(String(j.text || ""))) {
+        const fresh = await userToken();
+        if (fresh && fresh !== token) {
+          const res2 = await fetchTimeout(CONNECTOR_URL, 40000, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken: fresh, action: "call", provider: provider, op: op, args: args || {} })
+          });
+          const j2 = await res2.json().catch(() => null);
+          if (j2) return { ok: !!j2.ok, text: String(j2.text || j2.message || "") };
+        }
+      }
       const text = String(j.text || j.message || "");
       return { ok: !!j.ok, text: text || (j.ok ? "تم." : "تعذّر تنفيذ الطلب.") };
     } catch (e) {
