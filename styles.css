@@ -76,7 +76,7 @@ input, textarea, select { font-family: inherit; }
   background: var(--bg);
 }
 .topbar .title { flex: 1; min-width: 0; }
-.topbar .title b { display: block; font-size: 14px; font-weight: 600; }
+.topbar .title b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar .title span {
   display: block; color: var(--dim); font-size: 11.5px; font-weight: 600; margin-top: 1px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -260,7 +260,7 @@ input, textarea, select { font-family: inherit; }
 @keyframes up { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }
 .sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .sheet-head h2 { margin: 0; font-size: 17px; font-weight: 600; flex: 1; }
-.sheet-body { overflow: auto; padding-inline-end: 8px; margin-inline-end: -8px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.sheet-body { overflow: auto; padding-inline-end: 12px; margin-inline-end: -12px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 
 .menu-item {
   display: flex; align-items: center; gap: 12px; width: 100%;
