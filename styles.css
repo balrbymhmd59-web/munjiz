@@ -220,7 +220,7 @@ input, textarea, select { font-family: inherit; }
 /* الجواب */
 .answer { margin-top: 22px; }
 .answer h3 { margin: 0 0 10px; font-size: 11px; font-weight: 600; color: var(--dim); letter-spacing: .6px; }
-.answer-text { font-size: 18.5px; line-height: 1.95; font-weight: 600; white-space: pre-wrap; color: var(--text); }
+.answer-text { font-size: 18.5px; line-height: 1.95; font-weight: 500; white-space: pre-wrap; color: var(--text); }
 .answer-text.streaming::after {
   content: ""; display: inline-block; width: 2px; height: 1.05em; margin-inline-start: 3px;
   background: var(--accent); vertical-align: -2px; animation: blink 1s steps(1) infinite;
@@ -260,7 +260,7 @@ input, textarea, select { font-family: inherit; }
 @keyframes up { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }
 .sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .sheet-head h2 { margin: 0; font-size: 17px; font-weight: 600; flex: 1; }
-.sheet-body { overflow: auto; padding-inline-end: 8px; margin-inline-end: -8px; scrollbar-width: thin; }
+.sheet-body { overflow: auto; padding-inline-end: 8px; margin-inline-end: -8px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 
 .menu-item {
   display: flex; align-items: center; gap: 12px; width: 100%;
