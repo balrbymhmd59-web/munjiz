@@ -2274,7 +2274,7 @@
 
     return '<div class="conn-card">' +
       '<div class="conn-head">' +
-        '<span class="conn-logo" style="background:' + esc(p.color) + '">' + esc(String(p.name).charAt(0)) + "</span>" +
+        '<span class="conn-logo" style="background:' + esc(p.color) + '">' + (p.mark || esc(String(p.name).charAt(0))) + "</span>" +
         '<div class="conn-id"><b>' + esc(p.name) + "</b><small>" + esc(p.sub) + "</small></div>" +
         chip +
       "</div>" +
