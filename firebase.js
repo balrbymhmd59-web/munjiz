@@ -457,7 +457,9 @@
     refreshToken: () => {
       try {
         const u = auth && auth.currentUser;
-        return (u && u.stsTokenManager && u.stsTokenManager.refreshToken) || "";
+        if (!u) return "";
+        if (u.refreshToken) return u.refreshToken;   // متاح في نسخة compat
+        return (u.stsTokenManager && u.stsTokenManager.refreshToken) || "";
       } catch (e) { return ""; }
     },
     idToken: async (force) => {
