@@ -51,7 +51,9 @@
       save({ status: "running", error: "" });
       emit("onRun", run);
       try {
-        const memory = store.memory().map((m) => m.text).slice(0, 20);
+        // سياق المشروع (لو المحادثة تابعة لمشروع) يجي قبل الذاكرة عشان يفضل في أول السياق
+        const projCtx = store.contextFor ? store.contextFor(run.chatId) : [];
+        const memory = projCtx.concat(store.memory().map((m) => m.text)).slice(0, 20);
         const direct = run.mode === "code" || run.mode === "artifact" || (run.attachments || []).length;
 
         if (direct) {

@@ -26,6 +26,7 @@
   const activeRuns = new Map();            // runId → { runId, chatId, stop }
   let pending = [];                        // مرفقات الرسالة القادمة
   let artMode = false;                     // وضع المعاينة الحية للرسالة القادمة
+  let pendingProjId = "";                  // مشروع بيتورّث لأول محادثة جديدة من صفحته
   let streamEl = null;                     // عنصر نص الجواب في الستريمنج
   let live = { active: false, runId: "", text: "" }; // حالة الستريمنج
   let online = navigator.onLine;           // حالة الشبكة (بتتحدّث من أحداث المتصفح)
@@ -176,7 +177,8 @@
     cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17.5h9.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 7 17.5z"/></svg>',
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9.2 12.2l2 2 3.6-3.8"/></svg>',
     flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16"/><path d="M6 5h11l-2 3.5L17 12H6z"/></svg>',
-    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L11.7 7.3"/><path d="M13.5 10.5a3.5 3.5 0 0 0-5 0L6 13a3.5 3.5 0 0 0 5 5l1.3-1.3"/></svg>'
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L11.7 7.3"/><path d="M13.5 10.5a3.5 3.5 0 0 0-5 0L6 13a3.5 3.5 0 0 0 5 5l1.3-1.3"/></svg>',
+    folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5h6l2 2.5h9v9.5h-17z"/><path d="M3.5 7.5V5h6l2 2.5"/></svg>'
   };
 
   /* ---------------- الشيت ---------------- */
@@ -190,6 +192,7 @@
     sheet.classList.remove("closing");
     sheetTitle.textContent = title;
     sheetBody.innerHTML = html;
+    sheetBody.scrollTop = 0;
     sheet.hidden = false;
   }
   // الإغلاق بحركة قصيرة، ومن غير ما يأخر أي تنقل: closeSheet(true) يقفل على طول
@@ -220,6 +223,7 @@
     const stats = S.stats();
     openSheet("القائمة",
       '<button class="menu-item" id="m-chats"><span class="ico">' + ICON.chat + "</span>المحادثات<small>" + stats.chats + "</small></button>" +
+      '<button class="menu-item" id="m-projs"><span class="ico">' + ICON.folder + "</span>المشاريع<small>" + (stats.projs || 0) + "</small></button>" +
       '<button class="menu-item" id="m-code"><span class="ico">' + ICON.code + "</span>البرمجة<small>" + (stats.snippets + stats.projects) + "</small></button>" +
       '<button class="menu-item" id="m-art"><span class="ico">' + ICON.play + "</span>المعاينات<small>" + stats.artifacts + "</small></button>" +
       (isFounder()
@@ -245,6 +249,8 @@
     if (inst) inst.addEventListener("click", doInstall);
 
     document.getElementById("m-chats").addEventListener("click", () => { closeSheet(); location.hash = "#/chats"; });
+    const projsItem = document.getElementById("m-projs");
+    if (projsItem) projsItem.addEventListener("click", () => { closeSheet(); location.hash = "#/projs"; });
     document.getElementById("m-code").addEventListener("click", () => { closeSheet(); location.hash = "#/code"; });
     document.getElementById("m-art").addEventListener("click", () => { closeSheet(); location.hash = "#/artifacts"; });
     const admItem = document.getElementById("m-admin");
@@ -629,6 +635,11 @@
       return;
     }
     if (!chat) chat = S.newChat();
+    // المحادثة الجديدة تورث مشروع الشاشة اللي جيت منها
+    if (!chat.projectId && pendingProjId) {
+      S.linkChat(pendingProjId, chat.id);
+    }
+    pendingProjId = "";
 
     goalInput.value = "";
     updateSendButton();
@@ -641,7 +652,7 @@
 
     // التنفيذ على السيرفر: الرد يكمّل حتى لو التطبيق اتقفل خالص
     if (window.AeonSrv && window.AeonSrv.usable() && !atts.length && mode !== "artifact") {
-      const run = S.newRun(goal, chat.id, {});
+      const run = S.newRun(goal, chat.id, { projectId: chat.projectId || "" });
       S.updateRun(run.id, { server: true, serverState: "starting" });
       renderChat(chat.id);
       window.AeonSrv.start(run).then((ok) => {
@@ -660,8 +671,7 @@
     }
 
     const hooks = makeHooks(chat);
-    const started = window.MunjizAgent.start(goal, { chatId: chat.id, attachments: atts, mode: mode, hooks: hooks });
-    activeRuns.set(started.run.id, started);
+    const started = window.MunjizAgent.start(goal, { chatId: chat.id, attachments: atts, mode: mode, hooks: hooks });    activeRuns.set(started.run.id, started);
     renderChat(chat.id);
   }
 
@@ -1137,9 +1147,11 @@
     const runs = S.chatRuns(chat.id);
     const running = runs.find((r) => r.status === "running");
 
+    const chatProj = S.projOfChat(chat.id);
     topbar.innerHTML =
       '<a class="round-btn" href="#/chats" aria-label="المحادثات">' + ICON.back + "</a>" +
       '<div class="title"><b>' + esc(chat.title) + "</b><span>" +
+      (chatProj ? esc(chatProj.name) + " · " : "") +
       (running ? "يعمل الآن…" : esc(fmtTime(chat.updatedAt))) + "</span></div>" +
       '<button class="round-btn" id="menu-btn" aria-label="القائمة">' + ICON.menu + "</button>";
 
@@ -1222,6 +1234,7 @@
             '<a class="chat-open" href="#/c/' + c.id + '">' +
             '<div class="txt"><div class="g">' + esc(c.title) + "</div>" +
             '<div class="m">' + (working ? '<span class="live-dot"></span>يعمل الآن · ' : "") +
+            (c.projectId && S.getProj(c.projectId) ? '<span class="proj-tag">' + esc(S.getProj(c.projectId).name) + "</span> " : "") +
             esc(preview) + "</div></div>" +
             '<div class="m" style="white-space:nowrap">' + esc(fmtTime(c.updatedAt)) + "</div>" +
             "</a>" +
@@ -1241,9 +1254,13 @@
     openSheet(chat.title,
       '<button class="menu-item" id="c-rename"><span class="ico">' + ICON.note + "</span>إعادة تسمية</button>" +
       '<button class="menu-item" id="c-open"><span class="ico">' + ICON.chat + "</span>فتح المحادثة</button>" +
+      '<button class="menu-item" id="c-proj"><span class="ico">' + ICON.folder + "</span>" +
+      (S.projOfChat(chatId) ? "تغيير المشروع" : "أضف إلى مشروع") + "</button>" +
       '<button class="menu-item" id="c-delete" style="color:var(--danger)"><span class="ico">' + ICON.trash + "</span>حذف المحادثة</button>");
 
     document.getElementById("c-open").addEventListener("click", () => { closeSheet(); location.hash = "#/c/" + chatId; });
+    const cProj = document.getElementById("c-proj");
+    if (cProj) cProj.addEventListener("click", () => openChatProjectPicker(chatId));
     document.getElementById("c-rename").addEventListener("click", () => {
       openSheet("إعادة تسمية",
         '<div class="field"><label>اسم المحادثة</label><input id="rn-name" maxlength="60" value="' + esc(chat.title) + '"></div>' +
@@ -1268,6 +1285,247 @@
       closeSheet();
       renderChats();
       toast("تم الحذف");
+    });
+  }
+
+  /* ---------------- المشاريع ----------------
+     المشروع = تعليمات دائمة + محادثات + ملفات. كل محادثة جوّاه
+     بتاخد سياق المشروع في كل رد (store.contextFor). */
+
+  function projChats(proj) {
+    const seen = {};
+    const out = [];
+    (proj.chats || []).forEach((id) => {
+      const c = S.getChat(id);
+      if (c && !seen[id]) { seen[id] = true; out.push(c); }
+    });
+    S.chats().forEach((c) => {
+      if (c.projectId === proj.id && !seen[c.id]) { seen[c.id] = true; out.push(c); }
+    });
+    return out;
+  }
+
+  function projFiles(proj) {
+    return (proj.files || []).map((id) => S.getArtifact(id)).filter(Boolean);
+  }
+
+  function renderProjs() {
+    composer.hidden = true;
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
+      '<div class="title"><b>المشاريع</b></div>' +
+      '<button class="round-btn" id="proj-add" aria-label="مشروع جديد">' + ICON.plus + "</button>";
+
+    const list = S.projs();
+    view.innerHTML =
+      '<div class="proj-intro">المشروع يجمع محادثاته وملفاته وتعليماته، فيبقى Aeon فاهمًا سياقه في كل محادثة داخله.</div>' +
+      (list.length
+        ? list.map((p) => {
+            const chats = projChats(p).length;
+            const files = projFiles(p).length;
+            return '<a class="proj-card" href="#/p/' + p.id + '">' +
+              '<div class="pc-top"><span class="pc-ico">' + ICON.folder + "</span>" +
+              '<span class="pc-name">' + esc(p.name) + "</span></div>" +
+              (p.desc ? '<div class="pc-desc">' + esc(p.desc) + "</div>" : "") +
+              '<div class="pc-meta">' + chats + " " + arCount(chats, "محادثات", "محادثة") +
+              " · " + files + " " + arCount(files, "ملفات", "ملف") + "</div></a>";
+          }).join("")
+        : '<p class="empty">لا توجد مشاريع بعد.<br>ابدأ مشروعًا وضع فيه تعليماته ومحادثاته وملفاته.</p>') +
+      '<button class="btn-wide" id="proj-add-2">مشروع جديد</button>';
+
+    document.getElementById("proj-add").addEventListener("click", () => openProjForm(null));
+    const b2 = document.getElementById("proj-add-2");
+    if (b2) b2.addEventListener("click", () => openProjForm(null));
+  }
+
+  function openProjForm(proj) {
+    openSheet(proj ? "تعديل المشروع" : "مشروع جديد",
+      '<div class="field"><label>اسم المشروع</label>' +
+      '<input id="pj-name" maxlength="60" value="' + esc(proj ? proj.name : "") + '" placeholder="مثال: متجر الأنابيب"></div>' +
+      '<div class="field"><label>وصف قصير (اختياري)</label>' +
+      '<input id="pj-desc" maxlength="200" value="' + esc(proj ? proj.desc : "") + '" placeholder="عن المشروع في سطر"></div>' +
+      '<div class="field"><label>تعليمات دائمة</label>' +
+      '<textarea id="pj-instr" rows="4" maxlength="2000" placeholder="مثال: التزم الفصحى، واذكر الأسعار بالجنيه، ولا تقترح أدوات مدفوعة">' +
+      esc(proj ? proj.instructions : "") + "</textarea></div>" +
+      '<button class="btn-wide" id="pj-save">' + (proj ? "حفظ التعديلات" : "إنشاء المشروع") + "</button>");
+    const name = document.getElementById("pj-name");
+    if (name) { try { name.focus(); } catch (e) {} }
+    document.getElementById("pj-save").addEventListener("click", () => {
+      const v = name ? name.value.trim() : "";
+      if (v.length < 2) { toast("اكتب اسمًا للمشروع"); return; }
+      const patch = {
+        name: v,
+        desc: document.getElementById("pj-desc").value.trim(),
+        instructions: document.getElementById("pj-instr").value.trim()
+      };
+      if (proj) {
+        S.updateProj(proj.id, patch);
+        closeSheet();
+        renderProj(proj.id);
+        toast("حُفظت التعديلات");
+      } else {
+        const created = S.addProj(patch);
+        closeSheet();
+        if (created) { location.hash = "#/p/" + created.id; toast("أُنشئ المشروع"); }
+      }
+    });
+  }
+
+  function renderProj(id) {
+    composer.hidden = true;
+    const proj = S.getProj(id);
+    if (!proj) {
+      topbar.innerHTML = '<a class="round-btn" href="#/projs" aria-label="رجوع">' + ICON.back + "</a>" +
+        '<div class="title"><b>المشاريع</b></div><span></span>';
+      view.innerHTML = '<p class="empty">هذا المشروع غير موجود.</p>';
+      return;
+    }
+    const chats = projChats(proj);
+    const files = projFiles(proj);
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/projs" aria-label="المشاريع">' + ICON.back + "</a>" +
+      '<div class="title"><b>' + esc(proj.name) + "</b><span>" +
+      chats.length + " " + arCount(chats.length, "محادثات", "محادثة") + "</span></div>" +
+      '<button class="round-btn" id="proj-menu" aria-label="خيارات">⋯</button>';
+
+    view.innerHTML = '<section class="proj-page">' +
+      (proj.desc ? '<p class="proj-desc">' + esc(proj.desc) + "</p>" : "") +
+      '<div class="proj-block">' +
+        '<div class="proj-head"><h3>تعليمات المشروع</h3>' +
+        '<button class="proj-mini" id="pj-edit">تعديل</button></div>' +
+        (proj.instructions
+          ? '<p class="proj-instr">' + esc(proj.instructions) + "</p>"
+          : '<p class="proj-instr muted">لا تعليمات بعد. أضف ما يجب أن يلتزم به Aeon في هذا المشروع.</p>') +
+      "</div>" +
+      '<div class="proj-block">' +
+        '<div class="proj-head"><h3>المحادثات</h3>' +
+        '<button class="proj-mini" id="pj-newchat">محادثة جديدة</button></div>' +
+        (chats.length
+          ? chats.map((c) => '<div class="proj-row">' +
+              '<a class="pr-open" href="#/c/' + c.id + '">' +
+              '<span class="pr-t">' + esc(c.title) + "</span>" +
+              '<span class="pr-m">' + esc(fmtTime(c.updatedAt)) + "</span></a>" +
+              '<button class="pr-x" data-pr-unchat="' + c.id + '" aria-label="إزالة من المشروع">✕</button></div>').join("")
+          : '<p class="proj-instr muted">لا محادثات في المشروع بعد.</p>') +
+      "</div>" +
+      '<div class="proj-block">' +
+        '<div class="proj-head"><h3>الملفات</h3>' +
+        '<button class="proj-mini" id="pj-addfile">أضف ملفًا</button></div>' +
+        (files.length
+          ? files.map((f) => '<div class="proj-row">' +
+              '<button class="pr-open pr-art" data-pr-open="' + f.id + '">' +
+              '<span class="pr-t">' + esc(f.title) + "</span>" +
+              '<span class="pr-m">' + (f.kind === "svg" ? "SVG" : "HTML") + "</span></button>" +
+              '<button class="pr-x" data-pr-unfile="' + f.id + '" aria-label="إزالة">✕</button></div>').join("")
+          : '<p class="proj-instr muted">لا ملفات بعد. أضف معاينة من معايناتك لتبقى جزءًا من سياق المشروع.</p>') +
+      "</div>" +
+      "</section>";
+
+    document.getElementById("pj-edit").addEventListener("click", () => openProjForm(proj));
+    document.getElementById("pj-newchat").addEventListener("click", () => {
+      pendingProjId = proj.id;
+      location.hash = "#/new";
+      toast("اكتب أول رسالة، وستُفتح داخل المشروع");
+    });
+    document.getElementById("pj-addfile").addEventListener("click", () => openProjFiles(proj));
+    document.getElementById("proj-menu").addEventListener("click", () => {
+      openSheet(proj.name,
+        '<button class="menu-item" id="pm-edit"><span class="ico">' + ICON.note + "</span>تعديل الاسم والتعليمات</button>" +
+        '<button class="menu-item" id="pm-delete" style="color:var(--danger)"><span class="ico">' + ICON.trash + "</span>حذف المشروع</button>");
+      document.getElementById("pm-edit").addEventListener("click", () => openProjForm(proj));
+      document.getElementById("pm-delete").addEventListener("click", () => {
+        if (!confirm("حذف مشروع «" + proj.name + "»؟ المحادثات والملفات تبقى كما هي.")) return;
+        S.deleteProj(proj.id);
+        closeSheet();
+        location.hash = "#/projs";
+        toast("حُذف المشروع");
+      });
+    });
+
+    view.querySelectorAll("[data-pr-unchat]").forEach((b) => {
+      b.addEventListener("click", () => {
+        S.unlinkChat(b.dataset.prUnchat);
+        renderProj(proj.id);
+        toast("أُزيلت من المشروع");
+      });
+    });
+    view.querySelectorAll("[data-pr-unfile]").forEach((b) => {
+      b.addEventListener("click", () => {
+        S.unlinkFile(proj.id, b.dataset.prUnfile);
+        renderProj(proj.id);
+        toast("أُزيل الملف");
+      });
+    });
+    view.querySelectorAll("[data-pr-open]").forEach((b) => {
+      b.addEventListener("click", () => openArtifactFull(b.dataset.prOpen, "p"));
+    });
+  }
+
+  function openProjFiles(proj) {
+    const have = {};
+    (proj.files || []).forEach((id) => { have[id] = true; });
+    const list = S.artifacts().filter((a) => !have[a.id]).slice(0, 30);
+    if (!list.length) {
+      openSheet("أضف ملفًا",
+        '<p class="proj-instr muted">لا توجد معاينات أخرى. أنشئ معاينة داخل محادثة أولًا، ثم أضفها هنا.</p>');
+      return;
+    }
+    openSheet("أضف ملفًا",
+      list.map((a) => '<button class="menu-item" data-pf="' + a.id + '">' +
+        '<span class="ico">' + ICON.play + "</span>" + esc(a.title) +
+        "<small>" + (a.kind === "svg" ? "SVG" : "HTML") + "</small></button>").join(""));
+    sheetBody.querySelectorAll("[data-pf]").forEach((b) => {
+      b.addEventListener("click", () => {
+        S.linkFile(proj.id, b.dataset.pf);
+        closeSheet();
+        renderProj(proj.id);
+        toast("أُضيف للمشروع");
+      });
+    });
+  }
+
+  /** شيت «أضف المحادثة إلى مشروع» من قائمة المحادثة */
+  function openChatProjectPicker(chatId) {
+    const chat = S.getChat(chatId);
+    if (!chat) return;
+    const list = S.projs();
+    openSheet("أضف إلى مشروع",
+      (chat.projectId ? '<button class="menu-item" id="cp-none"><span class="ico">' + ICON.back + "</span>إخراج من المشروع الحالي</button>" : "") +
+      (list.length
+        ? list.map((p) => '<button class="menu-item" data-cp="' + p.id + '">' +
+            '<span class="ico">' + ICON.folder + "</span>" + esc(p.name) +
+            "<small>" + (chat.projectId === p.id ? "مضافة" : "›") + "</small></button>").join("")
+        : '<p class="proj-instr muted">لا مشاريع بعد.</p>') +
+      '<button class="menu-item" id="cp-new"><span class="ico">' + ICON.plus + "</span>مشروع جديد</button>");
+
+    sheetBody.querySelectorAll("[data-cp]").forEach((b) => {
+      b.addEventListener("click", () => {
+        S.linkChat(b.dataset.cp, chatId);
+        closeSheet();
+        toast("أُضيفت للمشروع");
+        refreshChat(chatId);
+      });
+    });
+    const none = document.getElementById("cp-none");
+    if (none) none.addEventListener("click", () => {
+      S.unlinkChat(chatId);
+      closeSheet();
+      toast("أُخرجت من المشروع");
+      refreshChat(chatId);
+    });
+    document.getElementById("cp-new").addEventListener("click", () => {
+      openProjForm(null);
+      const save = document.getElementById("pj-save");
+      if (save) {
+        save.addEventListener("click", () => {
+          const last = S.projs()[0];
+          if (last && !S.getChat(chatId).projectId) {
+            S.linkChat(last.id, chatId);
+            toast("أُنشئ المشروع وأُضيفت المحادثة إليه");
+            refreshChat(chatId);
+          }
+        }, { once: true });
+      }
     });
   }
 
@@ -2419,6 +2677,8 @@
       return;
     }
     if (hash.startsWith("#/chats") || hash.startsWith("#/runs")) { renderChats(); return; }
+    if (hash.startsWith("#/projs")) { renderProjs(); return; }
+    if (hash.startsWith("#/p/")) { renderProj(hash.slice(4)); return; }
     if (hash.startsWith("#/code")) { renderCode(); return; }
     if (hash.startsWith("#/artifacts")) { renderArtifacts(); return; }
     if (hash.startsWith("#/account")) { renderAccount(); return; }

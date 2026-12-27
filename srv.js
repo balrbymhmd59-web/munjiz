@@ -43,7 +43,7 @@
       createdAt: run.createdAt,
       uid: window.MunjizCloud.uid(),
       idToken: token,
-      memory: (S().memory() || []).map((m) => m.text).slice(0, 20),
+      memory: (S().contextFor ? S().contextFor(run.chatId) : []).concat((S().memory() || []).map((m) => m.text)).slice(0, 20),
       // مفتاح المستخدم ما بيتبعتش للسيرفر أبدًا — السيرفر بيستخدم مفتاحه الخاص
       settings: { maxSteps: s.maxSteps, quality: s.quality },
       // التطبيقات المربوطة: عشان أدواتها تشتغل في التشغيل على السيرفر

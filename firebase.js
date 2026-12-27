@@ -24,7 +24,7 @@
     appId: "1:292349292378:web:7cc4ba45f0471338040d63"
   };
   const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
-  const COLLS = ["chats", "runs", "memory", "snippets", "projects", "artifacts"];
+  const COLLS = ["chats", "runs", "memory", "snippets", "projects", "artifacts", "projs"];
 
   /* المؤسس: الإيميل هنا هو مفتاح الدور نفسه، مش خانة في قاعدة بيانات
      ممكن حد يعدّلها. أي حساب بالإيميل ده بيبقى مؤسسًا بمجرد ما يدخل. */

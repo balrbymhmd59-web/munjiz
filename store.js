@@ -57,12 +57,12 @@
 
   // الحدود بتتغيّر حسب الدور: المؤسس من غير حدود عملية
   let role = "member";
-  let caps = { chats: MAX_CHATS, runs: MAX_RUNS, memory: MAX_MEMORY, notes: MAX_NOTES, artifacts: MAX_ARTIFACTS };
+  let caps = { chats: MAX_CHATS, runs: MAX_RUNS, memory: MAX_MEMORY, notes: MAX_NOTES, artifacts: MAX_ARTIFACTS, projs: 30 };
   function applyRole(r) {
     role = r === "founder" ? "founder" : "member";
     caps = role === "founder"
-      ? { chats: 5000, runs: 20000, memory: 5000, notes: 10000, artifacts: 5000 }
-      : { chats: MAX_CHATS, runs: MAX_RUNS, memory: MAX_MEMORY, notes: MAX_NOTES, artifacts: MAX_ARTIFACTS };
+      ? { chats: 5000, runs: 20000, memory: 5000, notes: 10000, artifacts: 5000, projs: 500 }
+      : { chats: MAX_CHATS, runs: MAX_RUNS, memory: MAX_MEMORY, notes: MAX_NOTES, artifacts: MAX_ARTIFACTS, projs: 30 };
   }
 
   const defaults = () => ({
@@ -80,7 +80,8 @@
     memory: [],
     notes: [],
     code: { snippets: [], projects: [] },
-    artifacts: []
+    artifacts: [],
+    projs: []
   });
 
   function uid(prefix) {
@@ -102,7 +103,8 @@
         snippets: Array.isArray(code.snippets) ? code.snippets : [],
         projects: Array.isArray(code.projects) ? code.projects : []
       },
-      artifacts: Array.isArray(obj.artifacts) ? obj.artifacts : []
+      artifacts: Array.isArray(obj.artifacts) ? obj.artifacts : [],
+      projs: Array.isArray(obj.projs) ? obj.projs : []
     };
   }
 
@@ -278,6 +280,7 @@
         state.chats.forEach((c) => { c.turns = (c.turns || []).filter((t) => removed.indexOf(t) < 0); });
       }
       const chat = chatId ? Store.getChat(chatId) : null;
+      if (chat && chat.projectId && !run.projectId) run.projectId = chat.projectId;
       if (chat) {
         chat.turns = (chat.turns || []).concat([run.id]);
         chat.updatedAt = Date.now();
@@ -391,6 +394,125 @@
       state.code.projects = state.code.projects.filter((p) => p.id !== id);
       save();
       emit("projects", "delete", { id: id });
+    },
+
+    /* ---------------- المشاريع ----------------
+       المشروع بيجمع: محادثات + ملفات (معاينات) + تعليمات دائمة.
+       أي محادثة جوّاه بتاخد تعليمات المشروع وسياقه في كل رد. */
+
+    projs: () => state.projs,
+    getProj(id) {
+      return state.projs.find((p) => p.id === id) || null;
+    },
+    projOfChat(chatId) {
+      const chat = Store.getChat(chatId);
+      if (!chat || !chat.projectId) return null;
+      return Store.getProj(chat.projectId);
+    },
+    addProj(item) {
+      const it = item || {};
+      const name = String(it.name || "").replace(/\s+/g, " ").trim();
+      if (name.length < 2) return null;
+      const proj = {
+        id: uid("pj"),
+        name: name.slice(0, 60),
+        desc: String(it.desc || "").trim().slice(0, 300),
+        instructions: String(it.instructions || "").trim().slice(0, 2000),
+        chats: [],
+        files: [],
+        at: Date.now(),
+        updatedAt: Date.now()
+      };
+      state.projs.unshift(proj);
+      if (state.projs.length > caps.projs) state.projs.length = caps.projs;
+      save();
+      emit("projs", "upsert", proj);
+      return proj;
+    },
+    updateProj(id, patch) {
+      const proj = Store.getProj(id);
+      if (!proj) return null;
+      Object.assign(proj, patch || {});
+      proj.updatedAt = Date.now();
+      save();
+      emit("projs", "upsert", proj);
+      return proj;
+    },
+    deleteProj(id) {
+      state.projs = state.projs.filter((p) => p.id !== id);
+      state.chats.forEach((c) => { if (c.projectId === id) delete c.projectId; });
+      save();
+      emit("projs", "delete", { id: id });
+    },
+    /** يضم محادثة للمشروع (والمحادثة تعرف مشروعها) */
+    linkChat(projId, chatId) {
+      const proj = Store.getProj(projId);
+      const chat = Store.getChat(chatId);
+      if (!proj || !chat) return null;
+      proj.chats = (proj.chats || []).filter((x) => x !== chatId).concat([chatId]);
+      proj.updatedAt = Date.now();
+      chat.projectId = projId;
+      save();
+      emit("projs", "upsert", proj);
+      emit("chats", "upsert", chat);
+      return proj;
+    },
+    unlinkChat(chatId) {
+      const chat = Store.getChat(chatId);
+      const proj = chat && chat.projectId ? Store.getProj(chat.projectId) : null;
+      if (chat) { delete chat.projectId; emit("chats", "upsert", chat); }
+      if (!proj) return null;
+      proj.chats = (proj.chats || []).filter((x) => x !== chatId);
+      proj.updatedAt = Date.now();
+      save();
+      emit("projs", "upsert", proj);
+      return proj;
+    },
+    linkFile(projId, artId) {
+      const proj = Store.getProj(projId);
+      if (!proj) return null;
+      proj.files = (proj.files || []).filter((x) => x !== artId).concat([artId]);
+      proj.updatedAt = Date.now();
+      save();
+      emit("projs", "upsert", proj);
+      return proj;
+    },
+    unlinkFile(projId, artId) {
+      const proj = Store.getProj(projId);
+      if (!proj) return null;
+      proj.files = (proj.files || []).filter((x) => x !== artId);
+      proj.updatedAt = Date.now();
+      save();
+      emit("projs", "upsert", proj);
+      return proj;
+    },
+    /** سياق المشروع اللي بيتحط في كل رد جوه محادثة تابعة له */
+    contextFor(chatId) {
+      const chat = Store.getChat(chatId);
+      if (!chat || !chat.projectId) return [];
+      const proj = Store.getProj(chat.projectId);
+      if (!proj) return [];
+      const out = [];
+      let line = "المستخدم يعمل داخل مشروع اسمه «" + proj.name + "».";
+      if (proj.desc) line += " وصف المشروع: " + proj.desc + ".";
+      if (proj.instructions) line += " تعليمات المشروع الدائمة (التزم بها في كل رد): " + proj.instructions;
+      out.push(line);
+      const others = (proj.chats || [])
+        .filter((id) => id !== chatId)
+        .map((id) => Store.getChat(id))
+        .filter(Boolean)
+        .slice(-4);
+      if (others.length) {
+        out.push("محادثات سابقة في نفس المشروع (سياق): " +
+          others.map((c) => {
+            const last = Store.lastRun(c.id);
+            const gist = last ? String(last.goal || "").slice(0, 80) : "";
+            return "«" + c.title + "»" + (gist ? " — " + gist : "");
+          }).join(" | "));
+      }
+      const files = (proj.files || []).map((id) => Store.getArtifact(id)).filter(Boolean).slice(0, 5);
+      if (files.length) out.push("ملفات المشروع: " + files.map((f) => "«" + f.title + "»").join("، "));
+      return out;
     },
 
     /* ---------------- المعاينات (Artifacts) ---------------- */
@@ -613,12 +735,13 @@
       if (kind === "snippets") return state.code.snippets;
       if (kind === "projects") return state.code.projects;
       if (kind === "artifacts") return state.artifacts;
+      if (kind === "projs") return state.projs;
       return null;
     },
 
     /** يرفع كل بيانات الحساب الحالي للسحابة (بعد استيراد نسخة مثلًا) */
     syncAll() {
-      ["chats", "runs", "memory", "snippets", "projects", "artifacts"].forEach((kind) => {
+      ["chats", "runs", "memory", "snippets", "projects", "artifacts", "projs"].forEach((kind) => {
         (Store.listFor(kind) || []).forEach((item) => emit(kind, "upsert", item));
       });
       const s = Object.assign({}, state.settings);
@@ -639,7 +762,8 @@
         notes: state.notes.length,
         snippets: state.code.snippets.length,
         projects: state.code.projects.length,
-        artifacts: state.artifacts.length
+        artifacts: state.artifacts.length,
+        projs: state.projs.length
       };
     }
   };
