@@ -178,6 +178,7 @@
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9.2 12.2l2 2 3.6-3.8"/></svg>',
     flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16"/><path d="M6 5h11l-2 3.5L17 12H6z"/></svg>',
     link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L11.7 7.3"/><path d="M13.5 10.5a3.5 3.5 0 0 0-5 0L6 13a3.5 3.5 0 0 0 5 5l1.3-1.3"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg>',
     folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5h6l2 2.5h9v9.5h-17z"/><path d="M3.5 7.5V5h6l2 2.5"/></svg>'
   };
 
@@ -224,6 +225,7 @@
     openSheet("القائمة",
       '<button class="menu-item" id="m-chats"><span class="ico">' + ICON.chat + "</span>المحادثات<small>" + stats.chats + "</small></button>" +
       '<button class="menu-item" id="m-projs"><span class="ico">' + ICON.folder + "</span>المشاريع<small>" + (stats.projs || 0) + "</small></button>" +
+      '<button class="menu-item" id="m-tasks"><span class="ico">' + ICON.clock + "</span>المهام المجدولة<small>" + (stats.scheds || 0) + "</small></button>" +
       '<button class="menu-item" id="m-code"><span class="ico">' + ICON.code + "</span>البرمجة<small>" + (stats.snippets + stats.projects) + "</small></button>" +
       '<button class="menu-item" id="m-art"><span class="ico">' + ICON.play + "</span>المعاينات<small>" + stats.artifacts + "</small></button>" +
       (isFounder()
@@ -251,6 +253,8 @@
     document.getElementById("m-chats").addEventListener("click", () => { closeSheet(); location.hash = "#/chats"; });
     const projsItem = document.getElementById("m-projs");
     if (projsItem) projsItem.addEventListener("click", () => { closeSheet(); location.hash = "#/projs"; });
+    const tasksItem = document.getElementById("m-tasks");
+    if (tasksItem) tasksItem.addEventListener("click", () => { closeSheet(); location.hash = "#/tasks"; });
     document.getElementById("m-code").addEventListener("click", () => { closeSheet(); location.hash = "#/code"; });
     document.getElementById("m-art").addEventListener("click", () => { closeSheet(); location.hash = "#/artifacts"; });
     const admItem = document.getElementById("m-admin");
@@ -622,12 +626,18 @@
     };
   }
 
-  function sendMessage(chatId) {
+  function sendMessage(chatId, opts) {
     if (authState !== "in") { renderGate(); return; }
     let goal = String(goalInput.value || "").trim();
     if (goal.length < 2 && pending.length) goal = "اقرأ هذا المرفق وأخبرني بما فيه.";
     if (goal.length < 2) { toast("اكتب رسالة أولًا"); return; }
     if (!online) { toast("إرسال رسالة جديدة يحتاج اتصالًا بالإنترنت"); return; }
+
+    // طلب مجدول؟ («كل صباح ٨ الصبح ابعتلي ملخص يومي»)
+    if (!(opts && opts.skipSched)) {
+      const intent = parseSchedIntent(goal);
+      if (intent) { openSchedConfirm(goal, intent); return; }
+    }
 
     let chat = chatId ? S.getChat(chatId) : null;
     if (chat && S.chatRuns(chat.id).some((r) => r.status === "running")) {
@@ -1285,6 +1295,286 @@
       closeSheet();
       renderChats();
       toast("تم الحذف");
+    });
+  }
+
+  /* ---------------- المهام المجدولة ----------------
+     «كل صباح ٨ الصبح ابعتلي ملخص يومي» → مهمة على السيرفر (Cloudflare
+     Worker) بتنفّذ في وقتها وتكتب النتيجة في المحادثات، حتى لو
+     التطبيق مقفول. النسخة المحلية للعرض والإدارة فقط. */
+
+  const AR_DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
+  function fmtHM(hh, mm) {
+    const h12 = ((hh + 11) % 12) + 1;
+    const part = hh < 12 ? "ص" : "م";
+    const m = String(mm || 0).padStart(2, "0");
+    return h12 + ":" + m + " " + part;
+  }
+
+  function daysLabel(days) {
+    const d = Array.isArray(days) ? days : [];
+    if (!d.length) return "كل يوم";
+    if (d.length === 5 && d.indexOf(0) >= 0 && d.indexOf(4) >= 0) return "أيام العمل";
+    return d.map((x) => AR_DAYS[x]).join("، ");
+  }
+
+  /** يفهم «كل صباح ٨ الصبح…» من كلام المستخدم */
+  function parseSchedIntent(text) {
+    const raw = String(text || "");
+    const norm = raw
+      .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+
+    const recRe = /كل\s*(يوم|صباح|مساء|أسبوع|اسبوع)|يومي[ًا]*|أيام\s*العمل|ايام\s*العمل|كل\s+(ال)?(سبت|أحد|احد|اثنين|ثلاثاء|أربعاء|اربعاء|خميس|جمعة|جمعه)/;
+    if (!recRe.test(norm)) return null;
+
+    let hh = null, mm = 0, matched = "";
+    const tRe = /(\d{1,2})(?::(\d{1,2}))?\s*(الصبح|صباح[ًا]*|مساء[ًا]*|العصر|الظهر|الليل|بالليل|بعد\s*الظهر|ص|م)(?![ء-ي])/;
+    const m = norm.match(tRe);
+    if (m) {
+      hh = Number(m[1]);
+      mm = Number(m[2] || 0);
+      matched = m[0];
+      const w = m[3];
+      const pm = /مساء|العصر|الظهر|الليل|^م$/.test(w);
+      if (pm && hh < 12) hh += 12;
+      if (!pm && hh === 12) hh = 0;
+    } else {
+      const p2 = norm.match(/(?:الساعة|الساعه)\s*(\d{1,2})(?::(\d{1,2}))?/);
+      if (p2) {
+        hh = Number(p2[1]);
+        mm = Number(p2[2] || 0);
+        matched = p2[0];
+        if (/مساء|العصر|الليل|الظهر/.test(norm) && hh < 12) hh += 12;
+      }
+    }
+    if (hh == null || !(hh >= 0 && hh <= 23)) hh = 8;
+
+    let days = [];
+    if (/أيام\s*العمل|ايام\s*العمل/.test(norm)) days = [0, 1, 2, 3, 4];
+    else {
+      const names = { "السبت": 6, "سبت": 6, "الأحد": 0, "احد": 0, "أحد": 0, "الاثنين": 1, "اثنين": 1, "الثلاثاء": 2, "ثلاثاء": 2, "الأربعاء": 3, "اربعاء": 3, "أربعاء": 3, "الخميس": 4, "خميس": 4, "الجمعة": 5, "جمعة": 5, "جمعه": 5 };
+      Object.keys(names).forEach((k) => {
+        if (new RegExp("كل\\s*" + k).test(norm)) days = [names[k]];
+      });
+    }
+
+    let title = norm;
+    if (matched) title = title.replace(matched, " ");
+    title = title
+      .replace(/كل\s*(يوم|صباح|مساء|أسبوع|اسبوع)|يومي[ًا]{1,2}|أيام\s*العمل|ايام\s*العمل/g, " ")
+      .replace(/كل\s*(ال)?(سبت|أحد|احد|اثنين|ثلاثاء|أربعاء|اربعاء|خميس|جمعة|جمعه)/g, " ")
+      .replace(/(^|\s)كل(\s|$)/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (title.length < 4) title = raw.replace(/\s+/g, " ").trim().slice(0, 50);
+
+    return { hh: hh, mm: mm, days: days, title: title.slice(0, 60), text: raw.trim().slice(0, 600) };
+  }
+
+  function schedWhenText(sc) {
+    return daysLabel(sc.days) + " الساعة " + fmtHM(sc.hh, sc.mm);
+  }
+
+  function renderTasks() {
+    composer.hidden = true;
+    topbar.innerHTML =
+      '<a class="round-btn" href="#/new" aria-label="رجوع">' + ICON.back + "</a>" +
+      '<div class="title"><b>المهام المجدولة</b></div>' +
+      '<button class="round-btn" id="task-add" aria-label="مهمة جديدة">' + ICON.plus + "</button>";
+
+    const list = S.scheds();
+    view.innerHTML =
+      '<div class="proj-intro">اكتب طلبك وحدّد الوقت، وAeon ينفّذه على السيرفر في وقته — حتى لو التطبيق مقفول — وتظهر النتيجة هنا في المحادثات.</div>' +
+      (list.length
+        ? list.map((sc) => '<div class="task-card' + (sc.enabled ? "" : " off") + '">' +
+            '<div class="task-top">' +
+              '<div class="task-time">' + fmtHM(sc.hh, sc.mm) + "</div>" +
+              '<div class="task-title">' + esc(sc.title) + "</div>" +
+              '<button class="task-switch' + (sc.enabled ? " on" : "") + '" data-task-toggle="' + sc.id + '" aria-label="تفعيل">' +
+              "<span></span></button>" +
+            "</div>" +
+            '<div class="task-meta">' + daysLabel(sc.days) +
+              (sc.lastAt ? " · آخر تشغيل " + fmtTime(sc.lastAt) : " · لم تُنفّذ بعد") +
+              (sc.lastResult === "ok" ? " ✓" : sc.lastResult ? " · " + esc(sc.lastResult) : "") +
+            "</div>" +
+            '<div class="task-actions">' +
+              '<button class="proj-mini" data-task-now="' + sc.id + '">جرّب الآن</button>' +
+              '<button class="proj-mini" data-task-edit="' + sc.id + '">تعديل</button>' +
+              '<button class="pr-x" data-task-del="' + sc.id + '" aria-label="حذف">✕</button>' +
+            "</div></div>").join("")
+        : '<p class="empty">لا مهام مجدولة بعد.<br>قل مثلًا: «كل صباح ٨ الصبح ابعتلي ملخص يومي».</p>') +
+      '<button class="btn-wide" id="task-add-2">مهمة جديدة</button>';
+
+    document.getElementById("task-add").addEventListener("click", () => openSchedForm(null));
+    const b2 = document.getElementById("task-add-2");
+    if (b2) b2.addEventListener("click", () => openSchedForm(null));
+
+    view.querySelectorAll("[data-task-toggle]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const sc = S.getSched(b.dataset.taskToggle);
+        if (!sc) return;
+        const next = !sc.enabled;
+        S.updateSched(sc.id, { enabled: next });
+        renderTasks();
+        const r = await window.AeonCron.save(S.getSched(sc.id));
+        toast(next ? (r.ok ? "المهمة مفعّلة" : "مفعّلة على جهازك — السيرفر غير متاح الآن") : "المهمة متوقفة");
+      });
+    });
+    view.querySelectorAll("[data-task-edit]").forEach((b) => {
+      b.addEventListener("click", () => openSchedForm(S.getSched(b.dataset.taskEdit)));
+    });
+    view.querySelectorAll("[data-task-del]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const sc = S.getSched(b.dataset.taskDel);
+        if (!sc) return;
+        if (!confirm("حذف مهمة «" + sc.title + "»؟")) return;
+        S.deleteSched(sc.id);
+        renderTasks();
+        window.AeonCron.remove(sc.id);
+        toast("حُذفت المهمة");
+      });
+    });
+    view.querySelectorAll("[data-task-now]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const sc = S.getSched(b.dataset.taskNow);
+        if (!sc) return;
+        b.disabled = true;
+        b.textContent = "جارٍ التنفيذ…";
+        const r = await window.AeonCron.runNow(sc.id);
+        b.disabled = false;
+        b.textContent = "جرّب الآن";
+        if (r && r.ok) {
+          S.updateSched(sc.id, { lastAt: Date.now(), lastResult: "ok" });
+          renderTasks();
+          toast("نُفّذت — المحادثة ظهرت في المحادثات");
+        } else {
+          toast("لم يعمل الآن: " + ((r && r.error) || "السيرفر غير متاح"));
+        }
+      });
+    });
+
+    if (window.AeonCron && window.AeonCron.ready()) {
+      window.AeonCron.list().then((r) => {
+        if (!r || !r.ok || !Array.isArray(r.items)) return;
+        let changed = false;
+        r.items.forEach((it) => {
+          const local = S.getSched(it.id);
+          if (!local) return;
+          if ((it.lastAt || 0) > (local.lastAt || 0) || (it.lastResult && it.lastResult !== local.lastResult)) {
+            S.updateSched(local.id, { lastAt: it.lastAt || local.lastAt, lastResult: it.lastResult || local.lastResult });
+            changed = true;
+          }
+        });
+        if (changed && location.hash.indexOf("#/tasks") === 0) renderTasks();
+      });
+    }
+  }
+
+  function openSchedForm(sc) {
+    const isNew = !sc;
+    const days = sc ? (sc.days || []) : [];
+    const repeat = !days.length ? "daily" : (days.length === 5 && days.indexOf(0) >= 0 ? "work" : "weekly");
+    openSheet(isNew ? "مهمة مجدولة" : "تعديل المهمة",
+      '<div class="field"><label>اسم المهمة</label>' +
+      '<input id="sc-title" maxlength="60" value="' + esc(sc ? sc.title : "") + '" placeholder="مثال: ملخص يومي"></div>' +
+      '<div class="field"><label>الطلب الذي ينفّذه Aeon</label>' +
+      '<textarea id="sc-text" rows="3" maxlength="600" placeholder="مثال: ابعتلي ملخص يومي لما عملته النهاردة">' + esc(sc ? sc.text : "") + "</textarea></div>" +
+      '<div class="field"><label>الوقت</label>' +
+      '<input id="sc-time" type="time" value="' + (sc ? String(sc.hh).padStart(2, "0") + ":" + String(sc.mm).padStart(2, "0") : "08:00") + '"></div>' +
+      '<div class="field"><label>التكرار</label>' +
+      '<div class="seg" id="sc-repeat">' +
+      '<button data-rep="daily" class="' + (repeat === "daily" ? "on" : "") + '">كل يوم</button>' +
+      '<button data-rep="work" class="' + (repeat === "work" ? "on" : "") + '">أيام العمل</button>' +
+      '<button data-rep="weekly" class="' + (repeat === "weekly" ? "on" : "") + '">أسبوعيًا</button>' +
+      "</div></div>" +
+      '<div class="field" id="sc-weekday-wrap"' + (repeat === "weekly" ? "" : " hidden") + '><label>اليوم</label>' +
+      '<select id="sc-weekday">' + AR_DAYS.map((d, i) => '<option value="' + i + '"' + (days[0] === i ? " selected" : "") + ">" + d + "</option>").join("") + "</select></div>" +
+      '<button class="btn-wide" id="sc-save">' + (isNew ? "أنشئ المهمة" : "حفظ") + "</button>" +
+      '<p class="hint" id="sc-hint" style="margin-top:10px;color:var(--dim);font-size:11.5px;line-height:1.8">التنفيذ على السيرفر مجاني ويعمل والتطبيق مقفول. تُحفظ المهمة على حسابك.</p>');
+
+    let rep = repeat;
+    sheetBody.querySelectorAll("#sc-repeat button").forEach((b) => {
+      b.addEventListener("click", () => {
+        rep = b.dataset.rep;
+        sheetBody.querySelectorAll("#sc-repeat button").forEach((x) => x.classList.toggle("on", x === b));
+        const wrap = document.getElementById("sc-weekday-wrap");
+        if (wrap) wrap.hidden = rep !== "weekly";
+      });
+    });
+
+    document.getElementById("sc-save").addEventListener("click", async () => {
+      const title = document.getElementById("sc-title").value.trim();
+      const text = document.getElementById("sc-text").value.trim();
+      const time = document.getElementById("sc-time").value || "08:00";
+      const parts = time.split(":");
+      const hh = Number(parts[0]);
+      const mm = Number(parts[1] || 0);
+      if (text.length < 3 && title.length < 3) { toast("اكتب طلب المهمة"); return; }
+      const d = rep === "daily" ? [] : rep === "work" ? [0, 1, 2, 3, 4] : [Number(document.getElementById("sc-weekday").value || 0)];
+      const patch = { title: title || text.slice(0, 50), text: text || title, hh: hh, mm: mm, days: d, tz: "Africa/Cairo", enabled: true };
+      const saved = isNew ? S.addSched(patch) : S.updateSched(sc.id, patch);
+      closeSheet();
+      renderTasks();
+      const r = await window.AeonCron.save(saved);
+      toast(r.ok ? "المهمة محفوظة وستُنفّذ " + schedWhenText(saved) : "محفوظة على جهازك — التشغيل على السيرفر يحتاج اتصالًا");
+    });
+  }
+
+  /** شيت تأكيد لما المستخدم يكتب طلبًا مجدولًا في المحادثة */
+  function openSchedConfirm(goal, intent) {
+    openSheet("أعملها مهمة مجدولة؟",
+      '<p class="proj-instr" style="margin-bottom:14px">' + esc(intent.title) + "</p>" +
+      '<div class="field"><label>الوقت</label>' +
+      '<input id="cf-time" type="time" value="' + String(intent.hh).padStart(2, "0") + ":" + String(intent.mm).padStart(2, "0") + '"></div>' +
+      '<div class="field"><label>التكرار</label>' +
+      '<div class="seg" id="cf-repeat">' +
+      '<button data-rep="daily" class="' + (intent.days.length ? "" : "on") + '">كل يوم</button>' +
+      '<button data-rep="work" class="' + (intent.days.length === 5 ? "on" : "") + '">أيام العمل</button>' +
+      '<button data-rep="weekly" class="' + (intent.days.length && intent.days.length !== 5 ? "on" : "") + '">أسبوعيًا</button>' +
+      "</div></div>" +
+      '<div class="field" id="cf-weekday-wrap"' + (intent.days.length && intent.days.length !== 5 ? "" : " hidden") + '><label>اليوم</label>' +
+      '<select id="cf-weekday">' + AR_DAYS.map((d, i) => '<option value="' + i + '"' + (intent.days[0] === i ? " selected" : "") + ">" + d + "</option>").join("") + "</select></div>" +
+      '<button class="btn-wide" id="cf-save">أنشئ المهمة</button>' +
+      '<button class="btn-check" id="cf-send" style="margin-top:10px">لا، نفّذها الآن كرسالة عادية</button>');
+
+    let rep = intent.days.length ? (intent.days.length === 5 ? "work" : "weekly") : "daily";
+    sheetBody.querySelectorAll("#cf-repeat button").forEach((b) => {
+      b.addEventListener("click", () => {
+        rep = b.dataset.rep;
+        sheetBody.querySelectorAll("#cf-repeat button").forEach((x) => x.classList.toggle("on", x === b));
+        const wrap = document.getElementById("cf-weekday-wrap");
+        if (wrap) wrap.hidden = rep !== "weekly";
+      });
+    });
+
+    document.getElementById("cf-send").addEventListener("click", () => {
+      closeSheet();
+      sendMessage(null, { skipSched: true });
+    });
+
+    document.getElementById("cf-save").addEventListener("click", async () => {
+      const time = document.getElementById("cf-time").value || "08:00";
+      const parts = time.split(":");
+      const d = rep === "daily" ? [] : rep === "work" ? [0, 1, 2, 3, 4] : [Number(document.getElementById("cf-weekday").value || 0)];
+      const sc = S.addSched({
+        title: intent.title, text: intent.text,
+        hh: Number(parts[0]), mm: Number(parts[1] || 0), days: d, tz: "Africa/Cairo", enabled: true
+      });
+      closeSheet();
+      const chat = S.newChat("مهمة مجدولة: " + sc.title);
+      const run = S.newRun(sc.text, chat.id, {});
+      S.updateRun(run.id, {
+        status: "done",
+        answer: "تمام. سأنفّذ «" + sc.title + "» " + schedWhenText(sc) + " على السيرفر، وستجد النتيجة هنا في المحادثات حتى لو كان التطبيق مغلقًا. يمكنك تعديلها أو إيقافها من: القائمة ← المهام المجدولة.",
+        model: "Aeon",
+        finishedAt: Date.now(),
+        totalMs: 0
+      });
+      location.hash = "#/c/" + chat.id;
+      const r = await window.AeonCron.save(sc);
+      toast(r.ok ? "المهمة مجدولة " + schedWhenText(sc) : "محفوظة على جهازك — التشغيل على السيرفر يحتاج اتصالًا");
     });
   }
 
@@ -2678,6 +2968,7 @@
     }
     if (hash.startsWith("#/chats") || hash.startsWith("#/runs")) { renderChats(); return; }
     if (hash.startsWith("#/projs")) { renderProjs(); return; }
+    if (hash.startsWith("#/tasks")) { renderTasks(); return; }
     if (hash.startsWith("#/p/")) { renderProj(hash.slice(4)); return; }
     if (hash.startsWith("#/code")) { renderCode(); return; }
     if (hash.startsWith("#/artifacts")) { renderArtifacts(); return; }
