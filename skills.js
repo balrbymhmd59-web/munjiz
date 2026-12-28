@@ -887,7 +887,7 @@
       if (!line) continue;
       if (!cur) continue;                      // WEBVTT أو NOTE قبل أول كيوة
       // رقم الكيوة اللي قبل التوقيت بس هو اللي بيتشال، مش أي رقم
-      if (/^\d+$/.test(line) && !cur.text) {
+      if (/^\d+$/.test(line)) {
         var nxt = "";
         for (var k = i + 1; k < lines.length; k++) { if (lines[k].trim()) { nxt = lines[k]; break; } }
         if (SUB_TIME.test(nxt)) continue;

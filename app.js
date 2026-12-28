@@ -3149,7 +3149,7 @@
      fetch version.json with no-store. If the published build is newer
      than the running one, reload once into the new build. */
 
-  const BUILD = 55;
+  const BUILD = 56;
 
   async function checkBuild() {
     try {
