@@ -66,7 +66,7 @@ a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
 input, textarea, select { font-family: inherit; }
 
-.app { max-width: 520px; margin: 0 auto; min-height: 100dvh; position: relative; display: flex; flex-direction: column; }
+.app { max-width: 520px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; position: relative; display: flex; flex-direction: column; }
 
 /* ---------- هيدر رفيع ---------- */
 .topbar {
@@ -252,7 +252,12 @@ input, textarea, select { font-family: inherit; }
 .sheet[hidden] { display: none; }
 .sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .38); }
 .sheet-card {
-  position: relative; width: 100%; max-width: 520px; max-height: 84dvh;
+  position: relative; width: 100%; max-width: 520px;
+  /* vh قبل dvh: المتصفحات القديمة (ومتصفح الـ WebView في تطبيق أندرويد)
+     ما بتفهمش dvh، فكانت اللوحة تطلع أطول من الشاشة وأول عناصرها تبقى
+     بره الشاشة ومش بتنزل بالسكرول. */
+  max-height: 84vh;
+  max-height: 84dvh;
   background: var(--bg); border: 1px solid var(--line);
   border-radius: 26px 26px 0 0; padding: 16px 22px calc(24px + var(--safe-bottom));
   display: flex; flex-direction: column; animation: up .22s ease;
@@ -261,7 +266,7 @@ input, textarea, select { font-family: inherit; }
 }
 .sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .sheet-head h2 { margin: 0; font-size: 17px; font-weight: 600; flex: 1; }
-.sheet-body { overflow: auto; padding-inline-end: 12px; margin-inline-end: -12px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding-inline-end: 12px; margin-inline-end: -12px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 
 .menu-item {
   display: flex; align-items: center; gap: 12px; width: 100%;
