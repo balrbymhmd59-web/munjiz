@@ -75,7 +75,15 @@
     };
   }
 
-  function onAuth(fn) { authCbs.push(fn); }
+  function onAuth(fn) {
+    authCbs.push(fn);
+    // لو الجلسة كانت اتحلّت قبل ما الشاشة تسجّل، لازم نبلّغها فورًا؛
+    // من غير كده التطبيق يفضل على «جارٍ الفتح…» للأبد.
+    if (authResolved) {
+      const p = profileOf(currentUser);
+      try { fn(p); } catch (e) {}
+    }
+  }
   function emitAuth(user) {
     const p = profileOf(user);
     authCbs.forEach((f) => { try { f(p); } catch (e) {} });

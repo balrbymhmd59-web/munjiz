@@ -686,8 +686,16 @@
         });
         setTimeout(() => {
           const cur = S.getRun(run.id);
-          if (cur && cur.status === "running" && !cur.serverState) fallbackToLocal(cur);
-        }, 12000);
+          if (!cur) return;
+          const progressed = (cur.plan || []).length || (cur.steps || []).length ||
+            cur.answer || cur.answerDraft;
+          // السيرفر ما بدأش خلال ١٥ ثانية: نكمّل هنا بدل ما الشاشة تفضل
+          // واقفة على «يضع الخطة… على السيرفر» من غير نهاية.
+          if (cur.status === "running" && !progressed &&
+              (!cur.serverState || cur.serverState === "starting")) {
+            fallbackToLocal(cur);
+          }
+        }, 15000);
       });
       return;
     }
@@ -3075,7 +3083,7 @@
      fetch version.json with no-store. If the published build is newer
      than the running one, reload once into the new build. */
 
-  const BUILD = 48;
+  const BUILD = 51;
 
   async function checkBuild() {
     try {
@@ -3372,6 +3380,13 @@
     if (!window.AeonSrv) return;
     S.runs().forEach((r) => {
       if (!r.server || r.status !== "running") return;
+      // تشغيل «starting» من غير أي تقدّم: السيرفر ما بدأش، نكمّل هنا
+      const age = Date.now() - (r.updatedAt || r.createdAt || 0);
+      const progressed = (r.plan || []).length || (r.steps || []).length || r.answer || r.answerDraft;
+      if (!progressed && (!r.serverState || r.serverState === "starting") && age > 60000) {
+        fallbackToLocal(r);
+        return;
+      }
       window.AeonSrv.watch(r.id, (cur) => {
         const m = (location.hash || "").match(/^#\/c\/(.+)$/);
         if (m && cur && cur.chatId === m[1]) renderChat(m[1]);
@@ -3463,6 +3478,14 @@
     C.onStatus(() => {
       if (authState === "in" && (location.hash || "").startsWith("#/account")) route();
     });
+    // شبكة أمان: لو الجلسة اتحلّت قبل تسجيل onAuth، نطابق الحالة هنا
+    // بدل ما الشاشة تفضل على «جارٍ الفتح…».
+    C.whenAuth().then((p) => {
+      if (authState !== "pending") return;
+      me = p || null;
+      authState = p ? "in" : "out";
+      route();
+    }).catch(() => {});
     C.whenAuth().catch(() => {
       // SDK ماحمّلش (بلا إنترنت غالبًا): لو الجهاز عليه حساب مسجّل نكمل بالنسخة المحلية
       authState = S.account().current ? "in" : "offline";
