@@ -227,7 +227,7 @@
     const stats = S.stats();
     openSheet("القائمة",
       '<button class="menu-item" id="m-chats"><span class="ico">' + ICON.chat + "</span>المحادثات<small>" + stats.chats + "</small></button>" +
-      '<button class="menu-item" id="m-skills"><span class="ico">' + ICON.spark + "</span>المهارات<small>٤</small></button>" +
+      '<button class="menu-item" id="m-skills"><span class="ico">' + ICON.spark + "</span>المهارات<small>4</small></button>" +
       '<button class="menu-item" id="m-projs"><span class="ico">' + ICON.folder + "</span>المشاريع<small>" + (stats.projs || 0) + "</small></button>" +
       '<button class="menu-item" id="m-tasks"><span class="ico">' + ICON.clock + "</span>المهام المجدولة<small>" + (stats.scheds || 0) + "</small></button>" +
       '<button class="menu-item" id="m-code"><span class="ico">' + ICON.code + "</span>البرمجة<small>" + (stats.snippets + stats.projects) + "</small></button>" +
@@ -2464,7 +2464,7 @@
     return "تعذّر إتمام العملية" + (code ? " (" + code.replace("auth/", "") + ")" : "") + ".";
   }
 
-  const accMode = { mode: "in", busy: false, error: "", notice: "" };
+  const accMode = { mode: "in", busy: false, error: "", notice: "", name: "", email: "" };
 
   /* ---------------- بوابة الدخول ----------------
      التطبيق لا يعمل بدون حساب: لا محادثات ولا إعدادات ولا لوحة مؤسس
@@ -2480,8 +2480,8 @@
         '<button type="button" data-acc-mode="in" class="' + (isIn ? "on" : "") + '">تسجيل الدخول</button>' +
         '<button type="button" data-acc-mode="up" class="' + (!isIn ? "on" : "") + '">حساب جديد</button>' +
       "</div>" +
-      (isIn ? "" : '<div class="field"><label>الاسم</label><input id="acc-name" autocomplete="name" placeholder="اسمك"></div>') +
-      '<div class="field"><label>الإيميل</label><input id="acc-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com"></div>' +
+      (isIn ? "" : '<div class="field"><label>الاسم</label><input id="acc-name" autocomplete="name" placeholder="اسمك" value="' + esc(accMode.name) + '"></div>') +
+      '<div class="field"><label>الإيميل</label><input id="acc-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com" value="' + esc(accMode.email) + '"></div>' +
       '<div class="field"><label>كلمة السر</label><input id="acc-pass" type="password" dir="ltr" autocomplete="' + (isIn ? "current-password" : "new-password") + '" placeholder="ستة أحرف على الأقل"></div>' +
       (accMode.error ? '<p class="acc-err">' + esc(accMode.error) + "</p>" : "") +
       (accMode.notice ? '<p class="acc-ok">' + esc(accMode.notice) + "</p>" : "") +
@@ -2502,6 +2502,11 @@
 
     const submit = document.getElementById("acc-submit");
     if (submit) submit.addEventListener("click", doEmailAuth);
+
+    const nameIn = document.getElementById("acc-name");
+    if (nameIn) nameIn.addEventListener("input", () => { accMode.name = nameIn.value; });
+    const mailIn = document.getElementById("acc-email");
+    if (mailIn) mailIn.addEventListener("input", () => { accMode.email = mailIn.value; });
 
     const pass = document.getElementById("acc-pass");
     if (pass) pass.addEventListener("keydown", (e) => { if (e.key === "Enter") doEmailAuth(); });
@@ -2535,6 +2540,18 @@
           '<h1 class="gate-name">Aeon</h1>' +
           '<p class="gate-sub">جارٍ الفتح…</p>' +
         "</section>";
+      // شبكة أمان: لو الجلسة اتحلّت والشاشة ما اتبلّغتش، نطابق الحالة بنفسنا
+      // بدل ما التطبيق يفضل على «جارٍ الفتح…» للأبد.
+      if (!renderGate._poll) {
+        renderGate._poll = setInterval(() => {
+          if (authState !== "pending") { clearInterval(renderGate._poll); renderGate._poll = 0; return; }
+          if (C && C.authResolved && C.authResolved()) {
+            clearInterval(renderGate._poll); renderGate._poll = 0;
+            authState = (C.uid && C.uid()) ? "in" : "out";
+            try { route(); } catch (e) {}
+          }
+        }, 800);
+      }
       return;
     }
 
@@ -2644,6 +2661,11 @@
     const pass = passEl ? passEl.value : "";
     const name = nameEl ? nameEl.value.trim() : "";
     const btn = document.getElementById("acc-submit");
+
+    // نحتفظ بالاسم والإيميل: الشاشة بتتعاد رسمها عند أي خطأ،
+    // وكان المستخدم يضطر يكتبهم من الأول.
+    accMode.name = name;
+    accMode.email = email;
 
     if (!email) { accMode.error = "اكتب الإيميل."; renderAccount(); return; }
     if (pass.length < 6) { accMode.error = "كلمة السر ستة أحرف على الأقل."; renderAccount(); return; }
@@ -3083,7 +3105,7 @@
      fetch version.json with no-store. If the published build is newer
      than the running one, reload once into the new build. */
 
-  const BUILD = 51;
+  const BUILD = 53;
 
   async function checkBuild() {
     try {
