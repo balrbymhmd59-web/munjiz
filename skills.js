@@ -206,6 +206,107 @@
 
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
+  /* ---------------- إذن الميكروفون والكاميرا ----------------
+     بنسأل الجهاز وقت الحاجة بالظبط، ولو المستخدم رفض بنوريه حالة
+     واضحة وزرار يرجّعه للإعدادات بدل ما يفشل بصمت. */
+
+  function permState(name) {
+    return new Promise(function (resolve) {
+      try {
+        if (!navigator.permissions || !navigator.permissions.query) return resolve("unknown");
+        navigator.permissions.query({ name: name }).then(function (st) {
+          resolve(st && st.state ? st.state : "unknown");
+        }).catch(function () { resolve("unknown"); });
+      } catch (e) { resolve("unknown"); }
+    });
+  }
+
+  function askDevice(kind) {
+    return new Promise(function (resolve, reject) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return reject({ code: "unsupported" });
+      }
+      var constraints = kind === "mic" ? { audio: true } : { video: { facingMode: "environment" } };
+      navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        resolve(true);
+      }).catch(function (e) {
+        var n = String((e && e.name) || "");
+        reject({
+          code: /NotAllowed|Security|Permission/i.test(n) ? "denied"
+            : /NotFound/i.test(n) ? "missing"
+            : /NotReadable|TrackStart|Abort/i.test(n) ? "busy" : "error",
+          name: n
+        });
+      });
+    });
+  }
+
+  var PERM_TEXT = {
+    mic: { t: "الميكروفون", d: "علشان تكلّم إيون بصوتك" },
+    camera: { t: "الكاميرا", d: "علشان تصوّر صفحة الكتاب" }
+  };
+
+  function permCardHTML(kind, code) {
+    var w = PERM_TEXT[kind] || PERM_TEXT.mic;
+    var title, body;
+    if (code === "unsupported") {
+      title = "المتصفح ده مايوصلش لـ" + w.t;
+      body = "المتصفح أو الجهاز ما بيدعمش الوصول لـ" + w.t + " من الصفحة. اكتب بدل ما تتكلم، أو افتح إيون من كروم على الأندرويد.";
+    } else if (code === "missing") {
+      title = "مالقيتش " + w.t;
+      body = "الجهاز مش لاقي " + w.t + " متاحة. وصّل واحدة أو جرّب من جهاز تاني.";
+    } else if (code === "busy") {
+      title = w.t + " مشغولة";
+      body = "فيه تطبيق تاني بيستخدم " + w.t + " دلوقتي. اقفله وجرّب تاني.";
+    } else {
+      title = w.t + " مقفولة من المتصفح";
+      body = "إنت رفضت الإذن قبل كده، فالمتصفح مش هيسأل تاني لوحده. افتحها من إعدادات الموقع وبعدها اضغط «جرّب تاني».";
+    }
+    return '<div class="sk-perm">' +
+      "<b>" + esc(title) + "</b>" +
+      "<p>" + esc(body) + "</p>" +
+      (code === "denied"
+        ? '<div class="sk-perm-steps">' +
+          "<b>كروم على الأندرويد:</b> اضغط أيقونة القفل جنب العنوان ← الأذونات ← " + w.t + " ← اسمح، وارجع هنا." +
+          "<br><b>سفاري على الآيفون:</b> زر «a» في العنوان ← إعدادات الموقع ← " + w.t + " ← اسمح." +
+          "</div>"
+        : "") +
+      '<div class="sk-row">' +
+      (code !== "unsupported" ? '<button class="sk-btn small" data-perm-retry="' + kind + '">جرّب تاني</button>' : "") +
+      '<button class="sk-btn small" data-perm-steps="' + kind + '">إزاي أسمح؟</button>' +
+      "</div></div>";
+  }
+
+  function wirePermCards() {
+    $$("[data-perm-retry]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var kind = b.getAttribute("data-perm-retry");
+        b.disabled = true;
+        askDevice(kind).then(function () {
+          toast("تم السماح ✓");
+          var host = b.closest(".sk-perm");
+          if (host) host.innerHTML = "<b>تمام، الإذن مفتوح دلوقتي.</b><p>اضغط الزرار تاني وكمّل.</p>";
+        }).catch(function (err) {
+          b.disabled = false;
+          var host = b.closest(".sk-perm");
+          if (host) host.outerHTML = permCardHTML(kind, err.code);
+          wirePermCards();
+        });
+      });
+    });
+    $$("[data-perm-steps]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var host = b.closest(".sk-perm");
+        var st = host && host.querySelector(".sk-perm-steps");
+        if (st) { st.hidden = !st.hidden; return; }
+        var w = PERM_TEXT[b.getAttribute("data-perm-steps")] || PERM_TEXT.mic;
+        toast("من إعدادات الموقع في المتصفح: " + w.t + " ← اسمح");
+      });
+    });
+  }
+
+
   /* ---------------- ملفات ---------------- */
 
   function readAsDataUrl(file) {
@@ -461,8 +562,11 @@
       html += '<div class="sk-photo"><img src="' + tutorDraft.image + '" alt="صفحة الكتاب">' +
         '<button id="tt-clear">تغيير الصورة</button></div>';
     } else {
-      html += '<button class="sk-pick" id="tt-pick">' + ICON.camera + "اختر صورة الصفحة</button>" +
-        '<p class="hint" style="margin-top:8px;color:var(--dim);font-size:11.5px">صوّر الصفحة كاملة في نور جيد، وسيبها واضحة.</p>';
+      html += '<div class="sk-row" style="margin-top:0">' +
+        '<button class="sk-pick" id="tt-cam">' + ICON.camera + "صوّر الصفحة</button>" +
+        '<button class="sk-pick" id="tt-pick">' + "اختر من الصور</button></div>" +
+        '<p class="hint" style="margin-top:8px;color:var(--dim);font-size:11.5px">صوّر الصفحة كاملة في نور جيد، وسيبها واضحة.</p>' +
+        '<div id="tt-perm"></div>';
     }
     html += "</div>";
 
@@ -523,6 +627,37 @@
           var ph = $("#tt-photo"), tx = $("#tt-text");
           if (ph) ph.hidden = tutorDraft.mode !== "photo";
           if (tx) tx.hidden = tutorDraft.mode !== "text";
+        });
+      });
+    }
+
+    function openPicker(useCamera) {
+      var inp = document.createElement("input");
+      inp.type = "file";
+      inp.accept = "image/*";
+      if (useCamera) inp.setAttribute("capture", "environment");
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        toast("أجهّز الصورة…");
+        shrinkImage(f).then(function (url) {
+          tutorDraft.image = url;
+          renderTutor();
+        }).catch(function () { toast("تعذّر قراءة الصورة"); });
+      };
+      inp.click();
+    }
+
+    var cam = $("#tt-cam");
+    if (cam) {
+      cam.addEventListener("click", function () {
+        var host = $("#tt-perm");
+        if (host) host.innerHTML = "";
+        askDevice("camera").then(function () {
+          openPicker(true);
+        }).catch(function (err) {
+          if (host) { host.innerHTML = permCardHTML("camera", err.code); wirePermCards(); }
+          if (err.code === "unsupported") openPicker(true);
         });
       });
     }
@@ -717,23 +852,49 @@
     return pad2(m) + ":" + pad2(s);
   }
 
+  var SUB_TIME = /(\d{1,2}):(\d{2}):(\d{2})[.,](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[.,](\d{1,3})/;
+
+  // قراءة الترجمة سطرًا سطرًا: ملف .srt عادي فيه كذا كيوة، وبعض الملفات
+  // بتحط سطر فاضي بينهم وبعضها لأ، فالتقسيم على السطور الفاضية كان بيخلط
+  // الكيوات في كيوة واحدة.
   function parseSubs(text) {
     var t = String(text || "").replace(/\r/g, "").replace(/^\uFEFF/, "");
     if (!/-->/.test(t)) return [];
-    var blocks = t.split(/\n{2,}/);
-    var cues = [];
-    blocks.forEach(function (b) {
-      var lines = b.split("\n").filter(function (l) { return l.trim() !== ""; });
-      if (!lines.length) return;
-      var idx = /^\d+$/.test(lines[0].trim()) ? 1 : 0;
-      var tl = lines[idx] || "";
-      var m = /(\d{1,2}):(\d{2}):(\d{2})[.,](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[.,](\d{1,3})/.exec(tl);
-      if (!m) return;
-      var start = +m[1] * 3600 + +m[2] * 60 + +m[3] + (+m[4]) / 1000;
-      var end = +m[5] * 3600 + +m[6] * 60 + +m[7] + (+m[8]) / 1000;
-      var body = lines.slice(idx + 1).join(" ").replace(/<[^>]+>/g, "").trim();
-      if (body) cues.push({ start: start, end: end, text: body, ar: "" });
-    });
+    var lines = t.split("\n");
+    var cues = [], cur = null;
+
+    function push() {
+      if (!cur) return;
+      cur.text = String(cur.text || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      if (cur.text) cues.push(cur);
+      cur = null;
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var raw = lines[i];
+      var m = SUB_TIME.exec(raw);
+      if (m) {
+        push();
+        cur = {
+          start: +m[1] * 3600 + +m[2] * 60 + +m[3] + (+m[4]) / 1000,
+          end: +m[5] * 3600 + +m[6] * 60 + +m[7] + (+m[8]) / 1000,
+          text: "",
+          ar: ""
+        };
+        continue;
+      }
+      var line = raw.trim();
+      if (!line) continue;
+      if (!cur) continue;                      // WEBVTT أو NOTE قبل أول كيوة
+      // رقم الكيوة اللي قبل التوقيت بس هو اللي بيتشال، مش أي رقم
+      if (/^\d+$/.test(line) && !cur.text) {
+        var nxt = "";
+        for (var k = i + 1; k < lines.length; k++) { if (lines[k].trim()) { nxt = lines[k]; break; } }
+        if (SUB_TIME.test(nxt)) continue;
+      }
+      cur.text += (cur.text ? " " : "") + line;
+    }
+    push();
     return cues;
   }
 
@@ -1103,6 +1264,12 @@
       '<div class="rf-status" id="rf-status">' + (rfListening ? "سامعك… تكلّم" : "اضغط الزرار الأخضر وتكلّم") + "</div>" +
       "</div>";
 
+    if (rfPermHTML) {
+      html += '<div id="rf-perm">' + rfPermHTML + "</div>";
+    } else {
+      html += '<div id="rf-perm"></div>';
+    }
+
     if (rfBubble.me) {
       html += '<div class="rf-say"><span class="you">' + (rfBubble.you ? "قلت: " + esc(rfBubble.you) : "رفيق") + "</span>" + esc(rfBubble.me) + "</div>";
     }
@@ -1345,6 +1512,14 @@
     if (el) el.textContent = t;
   }
 
+  var rfPermHTML = "";
+
+  function rfShowPerm(code) {
+    rfPermHTML = permCardHTML("mic", code);
+    renderRafiq();
+    wirePermCards();
+  }
+
   function rfListen() {
     if (!SR) {
       rfSetStatus("المتصفح لا يدعم الكلام. استخدم الكتابة من الأسفل.");
@@ -1354,7 +1529,15 @@
     }
     if (rfListening) { try { rfRecog && rfRecog.stop(); } catch (e) {} return; }
     if (synth) { try { synth.cancel(); } catch (e) {} }
+    // نسأل عن إذن الميكروفون الأول: لو مقفول نوريه إزاي يفتحه
+    permState("microphone").then(function (st) {
+      if (st === "denied") { rfShowPerm("denied"); return; }
+      rfPermHTML = "";
+      rfStartListen();
+    });
+  }
 
+  function rfStartListen() {
     var r = new SR();
     rfRecog = r;
     r.lang = "ar-EG";
@@ -1370,6 +1553,7 @@
     };
     r.onerror = function (ev) {
       rfListening = false;
+      if (ev && ev.error === "not-allowed") rfShowPerm("denied");
       var msg = ev && ev.error === "not-allowed"
         ? "الميكروفون مرفوض. اسمح به من إعدادات المتصفح، أو اكتب من الأسفل."
         : ev && ev.error === "no-speech"

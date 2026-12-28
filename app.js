@@ -3072,14 +3072,44 @@
   }
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    micBtn.style.display = "none";
-  } else {
-    let rec = null, listening = false;
-    micBtn.addEventListener("click", () => {
-      if (listening && rec) { try { rec.stop(); } catch (e) {} return; }
+  let micRec = null, micListening = false;
+
+  // إذن الميكروفون: بنسأل الجهاز وقت الحاجة، ولو مرفوض بنقول للمستخدم
+  // إزاي يفتحه بدل ما الزرار يفشل بصمت.
+  function micPermState() {
+    return new Promise((resolve) => {
       try {
-        rec = new SR();
+        if (!navigator.permissions || !navigator.permissions.query) return resolve("unknown");
+        navigator.permissions.query({ name: "microphone" }).then((st) => resolve((st && st.state) || "unknown"))
+          .catch(() => resolve("unknown"));
+      } catch (e) { resolve("unknown"); }
+    });
+  }
+
+  function micHelp(code) {
+    const unsupported = code === "unsupported";
+    openSheet("الميكروفون",
+      '<div class="field">' +
+      "<p style='margin:0 0 10px'>" + (unsupported
+        ? "المتصفح ده مايوصلش للميكروفون من الصفحة. اكتب سؤالك في الكبسولة، أو افتح إيون من كروم على الأندرويد."
+        : code === "denied"
+        ? "الميكروفون مقفول لهذا الموقع، فالمتصفح مش هيسأل تاني لوحده. افتحه من إعدادات الموقع وبعدها جرّب تاني."
+        : "تعذّر الوصول للميكروفون. اتأكد إنه مش مستخدم في تطبيق تاني وجرّب تاني.") + "</p>" +
+      (code === "denied"
+        ? "<p style='color:var(--dim);font-size:13px;line-height:1.9'>كروم على الأندرويد: أيقونة القفل جنب العنوان ← الأذونات ← الميكروفون ← اسمح.<br>سفاري على الآيفون: زر «a» في العنوان ← إعدادات الموقع ← الميكروفون ← اسمح.</p>"
+        : "") +
+      '<button class="btn-wide" id="mic-retry">جرّب تاني</button></div>');
+    const r = document.getElementById("mic-retry");
+    if (r) r.addEventListener("click", () => { closeSheet(); startListening(); });
+  }
+
+  function startListening() {
+    micPermState().then((st) => {
+      if (st === "denied") { micHelp("denied"); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micHelp("unsupported"); return; }
+      try {
+        micRec = new SR();
+        const rec = micRec;
         rec.lang = "ar-SA";
         rec.interimResults = true;
         rec.continuous = false;
@@ -3089,14 +3119,28 @@
           goalInput.value = text.trim();
           updateSendButton();
         };
-        rec.onend = () => { listening = false; micBtn.classList.remove("accent"); };
-        rec.onerror = () => { listening = false; micBtn.classList.remove("accent"); };
+        rec.onend = () => { micListening = false; micBtn.classList.remove("accent"); };
+        rec.onerror = (ev) => {
+          micListening = false;
+          micBtn.classList.remove("accent");
+          const code = ev && ev.error === "not-allowed" ? "denied" : ev && ev.error === "service-not-allowed" ? "denied" : "error";
+          micHelp(code);
+        };
         rec.start();
-        listening = true;
+        micListening = true;
         micBtn.classList.add("accent");
       } catch (e) {
-        toast("تعذّر تشغيل الميكروفون");
+        micHelp("error");
       }
+    });
+  }
+
+  if (!SR) {
+    micBtn.style.display = "none";
+  } else {
+    micBtn.addEventListener("click", () => {
+      if (micListening && micRec) { try { micRec.stop(); } catch (e) {} return; }
+      startListening();
     });
   }
 
@@ -3105,7 +3149,7 @@
      fetch version.json with no-store. If the published build is newer
      than the running one, reload once into the new build. */
 
-  const BUILD = 54;
+  const BUILD = 55;
 
   async function checkBuild() {
     try {
