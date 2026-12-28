@@ -188,6 +188,7 @@
     synth.onvoiceschanged = pickVoice;
   }
   function speak(text, rate) {
+    if (window.AeonVoice) { try { window.AeonVoice.speak(text); return; } catch (e) {} }
     if (!synth) return;
     var clean = String(text || "").replace(/[*_#`>|]/g, " ").replace(/\s+/g, " ").trim();
     if (!clean) return;
@@ -1521,6 +1522,33 @@
   }
 
   function rfListen() {
+    if (window.AeonVoice && window.AeonVoice.supported()) {
+      if (rfListening) { window.AeonVoice.stop(); rfListening = false; rfSetStatus("اضغط الزرار الأخضر وتكلّم"); var mm = $("#rf-mic"); if (mm) mm.classList.remove("listening"); return; }
+      if (synth) { try { synth.cancel(); } catch (e) {} }
+      permState("microphone").then(function (st) {
+        if (st === "denied") { rfShowPerm("denied"); return; }
+        rfPermHTML = "";
+        rfListening = true;
+        rfSetStatus("سامعك… تكلّم");
+        var m2 = $("#rf-mic"); if (m2) m2.classList.add("listening");
+        window.AeonVoice.listen({
+          onState: function (s) { if (s === "thinking") rfSetStatus("بفرّغ الكلام…"); },
+          onText: function (t) {
+            rfListening = false;
+            var m3 = $("#rf-mic"); if (m3) m3.classList.remove("listening");
+            rfSetStatus("اضغط الزرار الأخضر وتكلّم");
+            if (t) { rfHandle(t); }
+          },
+          onError: function (code) {
+            rfListening = false;
+            var m4 = $("#rf-mic"); if (m4) m4.classList.remove("listening");
+            if (code === "denied") rfShowPerm("denied");
+            else rfSetStatus(code === "no_speech" ? "لم أسمع شيئًا. اضغط وجرّب تاني." : "تعذّر السمع. اكتب من الأسفل.");
+          }
+        });
+      });
+      return;
+    }
     if (!SR) {
       rfSetStatus("المتصفح لا يدعم الكلام. استخدم الكتابة من الأسفل.");
       rfBubble = { you: "", me: "المتصفح لا يدعم الإدخال بالصوت هنا. اكتب سؤالك بالأسفل وأنا أرد." };

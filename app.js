@@ -3031,6 +3031,8 @@
   }
 
   function speak(text) {
+    // النطق عن طريق السيرفر لو متاح (WebView ما فيهوش speechSynthesis)
+    if (window.AeonVoice) { try { window.AeonVoice.speak(text); return; } catch (e) {} }
     if (!synth) { toast("القراءة الصوتية غير متاحة في هذا المتصفح"); return; }
     const t = cleanForSpeech(text).slice(0, 1400);
     if (!t) return;
@@ -3104,6 +3106,31 @@
   }
 
   function startListening() {
+    // المسار الافتراضي: تسجيل في الصفحة وتفريغ على السيرفر.
+    // أندرويد WebView ما فيهوش Web Speech، فالمسار القديم مش موجود أصلًا.
+    if (window.AeonVoice && window.AeonVoice.supported()) {
+      if (micListening) return;
+      micListening = true;
+      micBtn.classList.add("accent");
+      micHelpState = "listening";
+      window.AeonVoice.listen({
+        onState: function (s) {
+          if (s === "recording") toast("سامعك… تكلّم، واضغط الزرار تاني لما تخلص");
+          else if (s === "thinking") toast("بفرّغ الكلام…");
+        },
+        onText: function (t) {
+          micListening = false;
+          micBtn.classList.remove("accent");
+          if (t) { goalInput.value = t; updateSendButton(); }
+        },
+        onError: function (code) {
+          micListening = false;
+          micBtn.classList.remove("accent");
+          micHelp(code === "no_speech" ? "error" : code);
+        }
+      });
+      return;
+    }
     micPermState().then((st) => {
       if (st === "denied") { micHelp("denied"); return; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micHelp("unsupported"); return; }
@@ -3135,11 +3162,21 @@
     });
   }
 
-  if (!SR) {
+  const canVoice = () => !!(window.AeonVoice && window.AeonVoice.supported());
+  if (!SR && !canVoice()) {
     micBtn.style.display = "none";
   } else {
     micBtn.addEventListener("click", () => {
-      if (micListening && micRec) { try { micRec.stop(); } catch (e) {} return; }
+      if (micListening) {
+        if (window.AeonVoice && window.AeonVoice.recording()) {
+          micListening = false;
+          micBtn.classList.remove("accent");
+          window.AeonVoice.stop();
+          return;
+        }
+        if (micRec) { try { micRec.stop(); } catch (e) {} }
+        return;
+      }
       startListening();
     });
   }
