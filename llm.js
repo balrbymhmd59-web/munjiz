@@ -893,7 +893,59 @@
     return [];
   }
 
+  /** نداء موديل لمهارات إيون (المدرّس، المترجم، الكروت): برومبت جاهز، ورد نصي كامل */
+  async function skill(opts) {
+    const system = String((opts && opts.system) || "");
+    const user = String((opts && opts.user) || "");
+    const images = (opts && opts.images) || [];
+    const maxTokens = Math.min(4000, Math.max(200, (opts && opts.maxTokens) || 1200));
+    const onDelta = opts && opts.onDelta;
+    const signal = opts && opts.signal;
+
+    const chain = [];
+    const custom = customProvider();
+    if (custom) chain.push({ url: custom.url, key: custom.key, model: custom.model, withImages: true, maxTokens: maxTokens });
+    if (images.length) {
+      chain.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", withImages: true, maxTokens: maxTokens, noReason: true });
+      chain.push({ url: KILO, model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", withImages: true, maxTokens: maxTokens });
+    }
+    TEXT_MODELS.forEach((m) => chain.push({ url: KILO, model: m.model, noReason: m.noReason, maxTokens: maxTokens }));
+    chain.push({ url: POLLI, model: "openai", maxTokens: maxTokens });
+
+    let lastErr = null;
+    for (const p of chain) {
+      if (signal && signal.aborted) throw new Error("stopped");
+      try {
+        let content;
+        if (images.length && p.withImages) {
+          content = [{ type: "text", text: user }].concat(
+            images.slice(0, 3).map((u) => ({ type: "image_url", image_url: { url: u } }))
+          );
+        } else {
+          if (!user && images.length) continue;
+          content = user;
+        }
+        const body = {
+          model: p.model,
+          messages: [{ role: "system", content: system }, { role: "user", content: content }],
+          max_tokens: p.maxTokens,
+          temperature: 0.3
+        };
+        const extra = p.noReason ? { reasoning: { enabled: false } } : null;
+        const text = await streamText(p.url, body, p.key, signal, onDelta, extra);
+        if (text) return { text: text, model: p.model };
+      } catch (e) {
+        if (String(e && e.message) === "stopped") throw e;
+        if (p.key && isKeyOrModelError(e)) throw providerError(e, p.model);
+        lastErr = e;
+      }
+    }
+    if (lastErr) throw lastErr;
+    throw new Error("skill_failed");
+  }
+
   window.MunjizLLM = {
+    skill: skill,
     plan: plan,
     extractMemory: extractMemory,
     adapt: adapt,

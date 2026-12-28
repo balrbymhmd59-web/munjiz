@@ -176,6 +176,7 @@
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/></svg>',
     cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17.5h9.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1A4 4 0 0 0 7 17.5z"/></svg>',
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9.2 12.2l2 2 3.6-3.8"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
     flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16"/><path d="M6 5h11l-2 3.5L17 12H6z"/></svg>',
     link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L11.7 7.3"/><path d="M13.5 10.5a3.5 3.5 0 0 0-5 0L6 13a3.5 3.5 0 0 0 5 5l1.3-1.3"/></svg>',
     speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
@@ -226,6 +227,7 @@
     const stats = S.stats();
     openSheet("القائمة",
       '<button class="menu-item" id="m-chats"><span class="ico">' + ICON.chat + "</span>المحادثات<small>" + stats.chats + "</small></button>" +
+      '<button class="menu-item" id="m-skills"><span class="ico">' + ICON.spark + "</span>المهارات<small>٤</small></button>" +
       '<button class="menu-item" id="m-projs"><span class="ico">' + ICON.folder + "</span>المشاريع<small>" + (stats.projs || 0) + "</small></button>" +
       '<button class="menu-item" id="m-tasks"><span class="ico">' + ICON.clock + "</span>المهام المجدولة<small>" + (stats.scheds || 0) + "</small></button>" +
       '<button class="menu-item" id="m-code"><span class="ico">' + ICON.code + "</span>البرمجة<small>" + (stats.snippets + stats.projects) + "</small></button>" +
@@ -255,6 +257,8 @@
     if (inst) inst.addEventListener("click", doInstall);
 
     document.getElementById("m-chats").addEventListener("click", () => { closeSheet(); location.hash = "#/chats"; });
+    const skillsItem = document.getElementById("m-skills");
+    if (skillsItem) skillsItem.addEventListener("click", () => { closeSheet(); location.hash = "#/skills"; });
     const projsItem = document.getElementById("m-projs");
     if (projsItem) projsItem.addEventListener("click", () => { closeSheet(); location.hash = "#/projs"; });
     const tasksItem = document.getElementById("m-tasks");
@@ -548,6 +552,7 @@
       ? '<section class="home">' +
         '<p class="hi">' + esc(weekdayGreeting()) + "</p>" +
         '<p class="ask">كيف أستطيع مساعدتك اليوم؟</p>' +
+        (window.AeonSkills ? window.AeonSkills.homeStrip() : "") +
         "</section>"
       : '<section class="home offline">' +
         '<div class="offline-mark">' + ICON.offline + "</div>" +
@@ -3252,6 +3257,9 @@
     if (hash.startsWith("#/account")) { renderAccount(); return; }
     if (hash.startsWith("#/connectors")) { renderConnectors(); return; }
     if (hash.startsWith("#/admin")) { renderAdmin(); return; }
+    if (hash.startsWith("#/skills") || hash.startsWith("#/skill/")) {
+      if (window.AeonSkills) { window.AeonSkills.render(hash); return; }
+    }
     renderHome();
   }
 
@@ -3421,6 +3429,18 @@
     send: (text) => { goalInput.value = text; const m = (location.hash || "").match(/^#\/c\/(.+)$/); sendMessage(m ? m[1] : null); },
     store: S
   };
+
+  // المهارات الأربع (المدرّس، مترجم الفيديو، رفيق، الكروت): ملف مستقل بياخد الشاشة
+  if (window.AeonSkills) {
+    window.AeonSkills.mount({
+      view: view,
+      topbar: topbar,
+      composer: composer,
+      toast: toast,
+      esc: esc,
+      openMenu: openMenu
+    });
+  }
 
   setupInstall();
   applyTheme(S.settings().theme);

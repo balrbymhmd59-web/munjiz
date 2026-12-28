@@ -6,7 +6,7 @@
    نداءات الموديل والبحث بتروح للشبكة عادي — مفيش تخزين ليها.
    ============================================================ */
 
-const VERSION = "aeon-v40";
+const VERSION = "aeon-v41";
 const SHELL = [
   "./",
   "index.html",
@@ -24,6 +24,8 @@ const SHELL = [
   "cron.js",
   "artifacts.js",
   "app.js",
+  "skills.js",
+  "skills.css",
   "manifest.webmanifest",
   "icon.svg",
   "icon-192.png",
