@@ -63,8 +63,29 @@
     "5) إن فشلت خطوة فاذكر ذلك في سطر واحد بدل ادّعاء النجاح.",
     "6) بلا عناوين ولا جداول ولا ماركداون ثقيل؛ يمكنك تغليف كلمة أو رقم بـ **...** للتأكيد.",
     "7) لا تزيد على ستة أسطر.",
+    "8) لا تكرّر نص الأدوات ولا تحكي ما فعلته الخطوات (مثل «تم حفظ الملاحظة» أو «تم الحفظ في الملاحظات»)؛ اكتب الرد نفسه فقط.",
     MSA_RULE
   ].join("\n");
+
+  // رد محادثة قصير: للتحية والشكر والكلام العادي — بلا خطة ولا أدوات
+  const CHAT_SYS = [
+    "أنت «Aeon»، مساعد عربي ودود.",
+    "رد على رسالة المستخدم ردًّا طبيعيًا قصيرًا (سطر أو سطران).",
+    "1) لا تذكر خطوات ولا أدوات ولا حفظ ملاحظات.",
+    "2) لو كانت تحية، ردّ التحية واسأله كيف تساعد.",
+    "3) لو كان شكرًا، ردّ بشكر قصير.",
+    "4) لو كان سؤالًا عنك، عرّف نفسك في سطر.",
+    MSA_RULE
+  ].join("\n");
+
+  // رسائل قصيرة عادية مش محتاجة خطة وأدوات
+  const SMALL_TALK = /^(مرحبا|مرحبًا|السلام عليكم|سلام|اهلا|أهلا|أهلاً|هاي|هلا|hi|hello|hey|صباح الخير|صباح النور|مساء الخير|مساء النور|ازيك|إزيك|عامل ايه|عامل إيه|اخبارك|أخبارك|كيف حالك|كيفك|شكرا|شكرًا|تسلم|تسلمي|مشكور|thanks|thank you|thx|تمام|اوك|أوك|ok|okay|باي|bye|تصبح على خير|يلا سلام)[\s!؟?.,،]*$/i;
+
+  function isSmallTalk(text) {
+    const t = String(text || "").trim();
+    if (!t || t.length > 40) return false;
+    return SMALL_TALK.test(t);
+  }
 
   const ATTACH_SYS = [
     "أنت «Aeon». المستخدم أرفق صورة أو ملفًا ويسأل عنه.",
@@ -682,6 +703,49 @@
     return parts.join("\n") || "(مفيش نتايج)";
   }
 
+  async function chatReply(state, ctrl, onDelta, onReset) {
+    const chain = [];
+    const custom = customProvider();
+    if (custom) chain.push({ url: custom.url, key: custom.key, model: custom.model, maxTokens: 200 });
+    TEXT_MODELS.forEach((m) => chain.push({ url: KILO, model: m.model, noReason: m.noReason, maxTokens: 200 }));
+    chain.push({ url: POLLI, model: "openai", maxTokens: 200 });
+
+    const messages = [
+      { role: "system", content: CHAT_SYS },
+      { role: "user", content: String(state.goal || "") }
+    ];
+
+    let best = "";
+    for (const p of chain) {
+      if (ctrl && ctrl.stopped) throw new Error("stopped");
+      try {
+        const body = { model: p.model, messages: messages, max_tokens: 200, temperature: 0.5 };
+        const extra = p.noReason ? { reasoning: { enabled: false } } : null;
+        let text;
+        try {
+          text = await streamText(p.url, body, p.key, ctrl && ctrl.signal, (chunk, full) => {
+            if (onDelta) onDelta(chunk, full);
+          }, extra);
+        } catch (err) {
+          if (extra) {
+            text = await streamText(p.url, Object.assign({}, body, { max_tokens: 600 }), p.key, ctrl && ctrl.signal,
+              (chunk, full) => { if (onDelta) onDelta(chunk, full); });
+          } else throw err;
+        }
+        if (!text) continue;
+        const check = checkArabic(text);
+        if (!check.garbled && !check.colloquial) return { text: text, model: p.model };
+        if (!best) best = text;
+        if (onReset) onReset();
+      } catch (e) {
+        if (String(e && e.message) === "stopped") throw e;
+        if (p.key && isKeyOrModelError(e)) throw providerError(e, p.model);
+      }
+    }
+    if (best) return { text: best, model: "" };
+    throw new Error("تعذّر الوصول إلى خدمة الموديل. تحقّق من الاتصال بالإنترنت.");
+  }
+
   async function answer(state, ctrl, onDelta, onReset) {
     const chain = [];
     const custom = customProvider();
@@ -951,6 +1015,8 @@
     adapt: adapt,
     fixCalc: fixCalc,
     answer: answer,
+    chatReply: chatReply,
+    isSmallTalk: isSmallTalk,
     answerWithAttachments: answerWithAttachments,
     codeAnswer: codeAnswer,
     artifactAnswer: artifactAnswer,

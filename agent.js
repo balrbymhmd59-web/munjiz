@@ -56,6 +56,8 @@
         const memory = projCtx.concat(store.memory().map((m) => m.text)).slice(0, 20);
         const direct = run.mode === "code" || run.mode === "artifact" || (run.attachments || []).length;
 
+        const smallTalk = !direct && window.MunjizLLM.isSmallTalk && window.MunjizLLM.isSmallTalk(run.goal);
+
         if (direct) {
           /* ---------- مسار مباشر: مرفقات أو برمجة ---------- */
           emit("onAnswerStart", run);
@@ -70,6 +72,15 @@
             : await window.MunjizLLM.answerWithAttachments(
                 { goal: run.goal, attachments: run.attachments }, ctrl,
                 delta);
+          run.answer = res.text;
+          run.model = res.model;
+          saveDraft(run.answer, true);
+        } else if (smallTalk) {
+          /* ---------- تحية أو شكر: رد مباشر بلا خطة ولا أدوات ---------- */
+          emit("onAnswerStart", run);
+          const res = await window.MunjizLLM.chatReply(
+            { goal: run.goal, memory: memory }, ctrl, delta,
+            () => emit("onAnswerReset", run));
           run.answer = res.text;
           run.model = res.model;
           saveDraft(run.answer, true);
