@@ -3105,7 +3105,7 @@
      fetch version.json with no-store. If the published build is newer
      than the running one, reload once into the new build. */
 
-  const BUILD = 53;
+  const BUILD = 54;
 
   async function checkBuild() {
     try {
@@ -3271,6 +3271,12 @@
   function route() {
     if (authState !== "in") { renderGate(); return; }
     const hash = location.hash || "#/new";
+    // شاشة الطوارئ بتاعة «رفيق» بتتحط فوق الصفحة كلها؛ لو المستخدم ساب
+    // رفيق وهي مفتوحة كانت بتفضل تغطي التطبيق كله وما ينفعش يدوس حاجة.
+    try {
+      const ov = document.getElementById("rf-overlay");
+      if (ov && hash.indexOf("#/skill/rafiq") !== 0) ov.remove();
+    } catch (e) {}
     if (hash.startsWith("#/c/")) { renderChat(hash.slice(4)); return; }
     if (hash.startsWith("#/run/")) {
       const run = S.getRun(hash.slice(6));

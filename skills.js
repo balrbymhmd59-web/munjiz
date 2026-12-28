@@ -357,6 +357,12 @@
   }
 
   window.AeonSkills = {
+    // شاشة الطوارئ بتتحط فوق الصفحة كلها؛ لو المستخدم ساب «رفيق» وهي
+    // مفتوحة كانت تفضل تغطي التطبيق كله وما ينفعش يدوس أي حاجة.
+    cleanup: function () {
+      var ov = document.getElementById("rf-overlay");
+      if (ov) ov.remove();
+    },
     mount: function (c) {
       ctx.view = c.view;
       ctx.topbar = c.topbar;
@@ -369,6 +375,16 @@
     icon: icon,
     homeStrip: stripHTML
   };
+
+  // أي انتقال لبره «رفيق» يشيل طبقة الطوارئ
+  try {
+    window.addEventListener("hashchange", function () {
+      if (String(location.hash || "").indexOf("#/skill/rafiq") !== 0) {
+        var ov = document.getElementById("rf-overlay");
+        if (ov) ov.remove();
+      }
+    });
+  } catch (e) {}
 
   /* الأجزاء التانية بتتضاف تحت: المدرّس، الفيديو، رفيق، الكروت */
 
