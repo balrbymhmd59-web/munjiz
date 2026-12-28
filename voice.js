@@ -16,7 +16,7 @@
   const hasSR = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const hasSynth = () => !!window.speechSynthesis;
 
-  let rec = null, stream = null, chunks = [], recording = false;
+  let rec = null, stream = null, chunks = [], recording = false, active = null;
   let player = null, speaking = false;
   let serverOK = null;              // null = لسه ما اتجربش
 
@@ -43,7 +43,35 @@
   /* ---------------- السمع ---------------- */
 
   // بترجّع { stop() } وبتنادي onText لما النص ييجي
+  // بنسأل السيرفر مرة واحدة: لو مش منشور، منسيبش المستخدم على شاشة فاضية
+  function probe() {
+    if (serverOK !== null) return Promise.resolve(serverOK);
+    return fetch(SRV + "?op=tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "اختبار" })
+    }).then((r) => { serverOK = r.ok; return r.ok; }).catch(() => { serverOK = false; return false; });
+  }
+
   function listen(opts) {
+    opts = opts || {};
+    const onText = opts.onText || function () {};
+    const onError = opts.onError || function () {};
+    const onState = opts.onState || function () {};
+
+    // على متصفح فيه Web Speech (كروم على كمبيوتر) ومن غير سيرفر شغال،
+    // نفضل على المسار القديم اللي كان شغال. في التطبيق مفيش Web Speech
+    // أصلًا، فبنروح للسيرفر على طول.
+    if (hasSR() && hasRecorder()) {
+      const h = { stop: function () { if (active && active.stop) active.stop(); } };
+      probe().then((ok) => { active = ok ? listenServer(opts) : listenBrowser(opts); if (h.stopped && active && active.stop) active.stop(); });
+      h.stop = function () { h.stopped = true; if (active && active.stop) active.stop(); };
+      return h;
+    }
+    return listenServer(opts);
+  }
+
+  function listenServer(opts) {
     opts = opts || {};
     const onText = opts.onText || function () {};
     const onError = opts.onError || function () {};
@@ -179,6 +207,7 @@
   }
 
   function stop() {
+    if (active && active.stop) { try { active.stop(); } catch (e) {} }
     if (rec && rec.state !== "inactive") { try { rec.stop(); } catch (e) {} }
     if (stream) { try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {} }
     recording = false;
