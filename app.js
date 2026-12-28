@@ -3091,12 +3091,12 @@
     openSheet("الميكروفون",
       '<div class="field">' +
       "<p style='margin:0 0 10px'>" + (unsupported
-        ? "المتصفح ده مايوصلش للميكروفون من الصفحة. اكتب سؤالك في الكبسولة، أو افتح إيون من كروم على الأندرويد."
+        ? "إيون مش قادر يوصل للميكروفون على الجهاز ده. اكتب سؤالك في الكبسولة، أو جرّب من جهاز تاني."
         : code === "denied"
-        ? "الميكروفون مقفول لهذا الموقع، فالمتصفح مش هيسأل تاني لوحده. افتحه من إعدادات الموقع وبعدها جرّب تاني."
+        ? "إذن الميكروفون مقفول، فإيون مش هيقدر يستخدمه لوحده. افتحه من إعدادات الجهاز وبعدها اضغط «جرّب تاني»."
         : "تعذّر الوصول للميكروفون. اتأكد إنه مش مستخدم في تطبيق تاني وجرّب تاني.") + "</p>" +
       (code === "denied"
-        ? "<p style='color:var(--dim);font-size:13px;line-height:1.9'>كروم على الأندرويد: أيقونة القفل جنب العنوان ← الأذونات ← الميكروفون ← اسمح.<br>سفاري على الآيفون: زر «a» في العنوان ← إعدادات الموقع ← الميكروفون ← اسمح.</p>"
+        ? "<p style='color:var(--dim);font-size:13px;line-height:1.9'>أندرويد: الإعدادات ← التطبيقات ← إيون ← الأذونات ← الميكروفون ← اسمح.<br>آيفون: الإعدادات ← إيون ← الميكروفون ← اسمح.</p>"
         : "") +
       '<button class="btn-wide" id="mic-retry">جرّب تاني</button></div>');
     const r = document.getElementById("mic-retry");
@@ -3149,7 +3149,7 @@
      fetch version.json with no-store. If the published build is newer
      than the running one, reload once into the new build. */
 
-  const BUILD = 56;
+  const BUILD = 57;
 
   async function checkBuild() {
     try {
