@@ -895,6 +895,12 @@
   function runTranslate() {
     var v = videoLoad();
     if (v.busy) return;
+    // النص المكتوب في الصندوق هو المصدر: كان بيتقرأ من التخزين وحده،
+    // فلما المستخدم يلصق نصًا ويضغط «ترجم» يقول له «ألصق النص أولًا».
+    var taNow = $("#vd-text");
+    if (taNow) v.raw = taNow.value;
+    var urlNow = $("#vd-url");
+    if (urlNow) v.url = String(urlNow.value || "").trim();
     var raw = String(v.raw || "").trim();
     if (!raw) { toast("ألصق نص الفيديو أو ارفع ملف الترجمة الأول"); return; }
 
