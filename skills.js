@@ -188,6 +188,7 @@
     synth.onvoiceschanged = pickVoice;
   }
   function speak(text, rate) {
+    try { if (window.MunjizStore && window.MunjizStore.settings().voiceReply === false) return; } catch (e) {}
     if (window.AeonVoice) { try { window.AeonVoice.speak(text); return; } catch (e) {} }
     if (!synth) return;
     var clean = String(text || "").replace(/[*_#`>|]/g, " ").replace(/\s+/g, " ").trim();

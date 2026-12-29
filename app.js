@@ -2580,6 +2580,48 @@
     });
   }
 
+  /* ---------------- الإعدادات ----------------
+     كل مفتاح هنا بيغيّر سلوك فعلي، والاختيار بيتحفظ في حساب المستخدم
+     (Firestore) زي باقي الإعدادات، فبيفضل بعد إعادة التثبيت. */
+  function settingsRows() {
+    const st = S.settings();
+    return [
+      { key: "voiceReply", on: st.voiceReply !== false, t: "أجوبة صوتية", d: "إيون يقرأ ردوده بصوته، والضغط على الزر يوقف القراءة." },
+      { key: "background", on: st.background !== false, t: "العمل في الخلفية", d: "المهمة تكمّل لو خرجت من التطبيق، وتلاقي الجواب لما ترجع." },
+      { key: "notify", on: st.notify !== false, t: "إشعارات", d: "إشعار على الجهاز لما المهمة تخلص وإنت برّه التطبيق." }
+    ];
+  }
+
+  function settingsHTML() {
+    return settingsRows().map((r) =>
+      '<div class="set-row"><div><b>' + esc(r.t) + "</b><small>" + esc(r.d) + "</small></div>" +
+      '<button class="sw' + (r.on ? " on" : "") + '" data-set="' + r.key + '" role="switch" aria-checked="' + (r.on ? "true" : "false") + '" aria-label="' + esc(r.t) + '"><i></i></button></div>'
+    ).join("");
+  }
+
+  async function openSettings() {
+    openSheet("الإعدادات", settingsHTML() +
+      '<p class="hint" style="margin-top:14px">الاختيارات دي بتتحفظ في حسابك، فتفضل زي ما هي على أي جهاز.</p>');
+    const body = document.getElementById("sheet-body") || document;
+    body.querySelectorAll("[data-set]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const key = btn.dataset.set;
+        const next = !btn.classList.contains("on");
+        if (key === "notify" && next) {
+          try {
+            const p = await window.AeonBG.ask();
+            if (p !== "granted") { toast("الإشعارات مقفولة من إعدادات الجهاز"); return; }
+          } catch (e) { toast("تعذّر طلب الإذن"); return; }
+        }
+        if (key === "background" && window.AeonBg) window.AeonBG.setEnabled(next);
+        S.setSettings({ [key]: next });
+        btn.classList.toggle("on", next);
+        btn.setAttribute("aria-checked", next ? "true" : "false");
+        toast(next ? "اتفعّل" : "اتقفل");
+      });
+    });
+  }
+
   function renderAccount() {
     if (authState !== "in") { renderGate(); return; }
     composer.hidden = true;
@@ -2606,6 +2648,7 @@
         (me.role === "founder"
           ? '<button class="btn-check" id="acc-admin" style="margin-top:10px">لوحة المؤسس</button>'
           : "") +
+        '<button class="btn-check" id="acc-settings" style="margin-top:10px">الإعدادات</button>' +
         '<button class="btn-check" id="acc-out" style="margin-top:10px">تسجيل الخروج</button>' +
       "</div>";
     } else {
@@ -2632,6 +2675,9 @@
 
     const adminBtn = document.getElementById("acc-admin");
     if (adminBtn) adminBtn.addEventListener("click", () => { location.hash = "#/admin"; });
+
+    const setBtn = document.getElementById("acc-settings");
+    if (setBtn) setBtn.addEventListener("click", openSettings);
 
     const outBtn = document.getElementById("acc-out");
     if (outBtn) outBtn.addEventListener("click", async () => {
@@ -3031,6 +3077,8 @@
   }
 
   function speak(text) {
+    // لو المستخدم قفل الأجوبة الصوتية من الإعدادات، ما ننطقش
+    if (S.settings().voiceReply === false) return;
     // النطق عن طريق السيرفر لو متاح (WebView ما فيهوش speechSynthesis)
     if (window.AeonVoice) { try { window.AeonVoice.speak(text); return; } catch (e) {} }
     if (!synth) { toast("القراءة الصوتية غير متاحة في هذا المتصفح"); return; }
