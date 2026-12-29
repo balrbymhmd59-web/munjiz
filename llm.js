@@ -804,7 +804,10 @@
     const textBlock = texts
       .map((a) => "--- " + (a.kind === "image" ? "نص مستخرج من صورة: " : "ملف: ") + a.name + " ---\n" + String(a.text).slice(0, 12000))
       .join("\n\n");
-    const ask = "سؤال المستخدم: " + state.goal + (textBlock ? "\n\nمحتوى المرفقات:\n" + textBlock : "");
+    const guide = textBlock
+      ? "أجب عن سؤال المستخدم اعتمادًا على محتوى المرفق أدناه. لا تلصق النص المستخرج كما هو إلا لو طلب المستخدم النص نفسه؛ لو كان سؤاله عامًا مثل «إيه المكتوب» فاكتب خلاصة قصيرة في نقاط، ثم أجب عن سؤاله. النص قد يكون مستخرجًا آليًا من صورة، فلو رقم غير واضح قل ذلك في سطر واحد ولا تخترعه. اكتب بالعربية الفصحى فقط.\n\n"
+      : "";
+    const ask = guide + "سؤال المستخدم: " + state.goal + (textBlock ? "\n\nمحتوى المرفقات:\n" + textBlock : "");
 
     const chain = [];
     const custom = customProvider();

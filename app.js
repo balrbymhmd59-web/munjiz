@@ -1132,7 +1132,7 @@
       ? '<div class="turn-meta">' +
         (run.totalMs ? '<span class="meta-item">استغرق ' + esc(fmtSecs(run.totalMs)) + "</span>" : "") +
         (run.model ? '<span class="model-chip" dir="ltr">' + esc(run.model) + "</span>" : "") +
-        (ocrUsed ? '<span class="meta-item">قُرئت الصورة بتحليل نصي على جهازك، وقد يخطئ في الأرقام. مفتاحك الخاص يقرأ الصورة نفسها بدقة أعلى.</span>' : "") +
+        (ocrUsed ? '<span class="meta-item">قُرئت الصورة على جهازك. راجع الأرقام إن كانت مهمة.</span>' : "") +
         "</div>"
       : "";
     return '<div class="turn" data-run="' + run.id + '">' +
