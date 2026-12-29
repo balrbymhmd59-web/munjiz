@@ -350,25 +350,31 @@
       return;
     }
 
-    // الرابط موجود: لازم نعرف الأول مين داخل، قبل ما نستهلك الرابط
+    // الرابط موجود: نقفل الشاشة فورًا (قبل أي انتظار) حتى لا ترسم بوابة
+    // الدخول وتكتب #/account في العنوان فيضيع الرابط
+    claiming = true;
+    route();
+
+    // لازم نعرف الأول مين داخل، قبل ما نستهلك الرابط
     let p = null;
     try { p = await C.whenAuth(); } catch (e) { p = null; }
 
     if (p && p.uid && p.uid !== load().uid) {
       // داخل بحساب حقيقي: الرابط ما يتحرقش، ونروح للرئيسية
+      claiming = false;
       try { history.replaceState(null, "", "#/new"); } catch (e) {}
+      route();
       return;
     }
     if (p && p.uid && p.uid === load().uid) {
       // نفس الضيف فتح رابطه تاني: الرابط خلص، نقولها له بوضوح
+      claiming = false;
       dead = true;
       try { history.replaceState(null, "", "#/g/used"); } catch (e) {}
       route();
       return;
     }
 
-    claiming = true;
-    route();
     let ok = false;
     try { ok = await claim(token); } catch (e) { ok = false; }
     claiming = false;

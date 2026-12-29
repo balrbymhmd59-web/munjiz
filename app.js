@@ -2559,7 +2559,10 @@
       return;
     }
 
-    try { if (location.hash !== "#/account") history.replaceState(null, "", "#/account"); } catch (e) {}
+    // رابط ضيف في العنوان؟ ما نمسحوش: الجلسة بتتفتح منه
+    if (!/^#\/g\//.test(location.hash || "")) {
+      try { if (location.hash !== "#/account") history.replaceState(null, "", "#/account"); } catch (e) {}
+    }
 
     const off = authState === "offline";
     view.innerHTML =
@@ -3659,13 +3662,15 @@
 
   setupInstall();
   applyTheme(S.settings().theme);
+  if (C) C.attachStore(S);
+  // باب الضيف لازم يبدأ قبل أول رسم: بوابة الدخول كانت بتكتب #/account
+  // في العنوان فتضيع نهاية الرابط قبل ما جلسة الضيف تُفتح.
+  if (window.AeonGuest) window.AeonGuest.init();
   route();
 
   /* الحساب: التطبيق مايفتحش غير بحساب. بنستعيد الجلسة، ولو مفيش حساب
      بنقف على شاشة الدخول — مفيش وصول للمحادثات ولا الإعدادات. */
   if (C) {
-    C.attachStore(S);
-    if (window.AeonGuest) window.AeonGuest.init();
     C.onAuth((p) => {
       me = p || null;
       authState = p ? "in" : "out";
