@@ -1235,6 +1235,8 @@
   // عرض خفيف مرة واحدة بس: تفعّل الإشعارات؟
   function bgInviteHTML() {
     if (!window.AeonBG) return "";
+    // الضيف ما يتعرضش لطلب الإشعارات: التشغيل في الخلفية مقفول في جلسته
+    if (window.AeonGuest && window.AeonGuest.isGuest()) return "";
     const st = window.AeonBG.state();
     if (st.perm !== "default" || S.settings().notifyAsked) return "";
     return '<div class="bg-invite">' +
