@@ -1075,7 +1075,7 @@
     let bullets = [];
     const flush = () => {
       if (!bullets.length) return;
-      out.push('<ul class="ans-list">' + bullets.map((b) => "<li>" + inlineFormat(esc(b)) + "</li>").join("") + "</ul>");
+      out.push('<ul class="ans-list">' + bullets.map((b) => '<li dir="auto">' + inlineFormat(esc(b)) + "</li>").join("") + "</ul>");
       bullets = [];
     };
     lines.forEach((raw) => {
@@ -1084,7 +1084,7 @@
       const m = line.match(/^[-•*]\s+(.*)$/);
       if (m) { bullets.push(m[1]); return; }
       flush();
-      out.push('<p class="ans-p">' + inlineFormat(esc(line)) + "</p>");
+      out.push('<p class="ans-p" dir="auto">' + inlineFormat(esc(line)) + "</p>");
     });
     flush();
     return out.join("");
