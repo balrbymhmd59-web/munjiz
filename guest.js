@@ -117,18 +117,28 @@
     try { p = await C.emailSignIn(t.e, t.p); } catch (e) { return false; }
     if (!p || !p.uid) return false;
 
-    save({ uid: p.uid, at: Date.now(), day: today(), count: 0 });
+    // بنحفظ كلمة السر الحالية مع الحالة، عشان نقدر نرجّع الجلسة بعد تحديث الصفحة
+    const st = { uid: p.uid, at: Date.now(), day: today(), count: 0, em: t.e, pw: t.p };
+    save(st);
     try { localStorage.setItem(UIDKEY, p.uid); } catch (e) {}
 
     // إغلاق الباب: كلمة السر تتغيّر في اللحظة نفسها، فالرابط ما ينفعش لحد تاني
+    const fresh = "x" + rnd(30);
     try {
       const idToken = await C.idToken(true);
       if (idToken) {
-        await fetch(API + "update?key=" + KEY, {
+        const res = await fetch(API + "update?key=" + KEY, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idToken: idToken, password: "x" + rnd(30) })
+          body: JSON.stringify({ idToken: idToken, password: fresh })
         });
+        if (res && res.ok) {
+          st.pw = fresh;
+          save(st);
+          // تغيير كلمة السر بيُلغي جلسة الجهاز نفسه، فبندخل تاني بالجديدة
+          // حتى تفضل جلسة الضيف شغالة بعد أي تحديث للصفحة
+          try { await C.emailSignIn(t.e, fresh); } catch (e) {}
+        }
       }
     } catch (e) {}
     return true;
@@ -346,7 +356,13 @@
 
     if (!token) {
       // رجوع عادي: لو الجهاز عليه جلسة ضيف، نكمّل بيها
-      if (isGuest()) { on(); }
+      if (isGuest()) { on(); return; }
+      const st = load();
+      if (st.uid && st.pw) {
+        // الجلسة مش موجودة في Firebase (تحديث صفحة مثلًا): نرجّعها بكلمة السر المحفوظة
+        try { await C.emailSignIn(st.em || "", st.pw); } catch (e) {}
+        if (isGuest()) on();
+      }
       return;
     }
 
