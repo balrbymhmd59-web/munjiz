@@ -3271,6 +3271,9 @@
 
   async function checkBuild() {
     try {
+      // رابط ضيف في العنوان: ما نعملش إعادة تحميل وسط فتح الجلسة،
+      // لأن إعادة التحميل ممكنة تقع بعد ما الرابط يتحرق وقبل ما الجلسة تُحفظ
+      if (/^#\/g\//.test(location.hash || "")) return;
       const res = await fetch("version.json?x=" + Date.now(), { cache: "no-store" });
       if (!res.ok) return;
       const jv = await res.json();
