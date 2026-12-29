@@ -356,6 +356,8 @@
   /** مستند صغير لكل مستخدم: عدّادات فقط — مفيش أي محتوى محادثات */
   async function publishDirectory(force) {
     if (!uid || !db || !store) return;
+    // حسابات الضيوف ما تدخلش دليل المستخدمين: مش حسابات حقيقية
+    if (window.AeonGuest && window.AeonGuest.isGuest()) return;
     const now = Date.now();
     if (!force && now - dirLast < 45000) return;
     dirLast = now;

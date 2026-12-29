@@ -6,13 +6,14 @@
    نداءات الموديل والبحث بتروح للشبكة عادي — مفيش تخزين ليها.
    ============================================================ */
 
-const VERSION = "aeon-v59";
+const VERSION = "aeon-v67";
 const SHELL = [
   "./",
   "index.html",
   "fonts.css",
   "styles.css",
   "store.js",
+  "guest.js",
   "firebase.js",
   "tools.js",
   "llm.js",

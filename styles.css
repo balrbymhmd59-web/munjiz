@@ -1067,3 +1067,32 @@ html[dir="rtl"] .task-switch.on span { transform: translateX(-17px); }
 .sw i { position: absolute; top: 2px; right: 2px; width: 21px; height: 21px; border-radius: 50%; background: var(--muted); transition: transform .18s ease, background .18s ease; }
 .sw.on { background: var(--accent); border-color: transparent; }
 .sw.on i { transform: translateX(-19px); background: #0b0b0c; }
+
+
+/* ---------- شريط الضيف ---------- */
+.guest-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--accent-soft);
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.7;
+  font-weight: 600;
+}
+.guest-bar b { font-weight: 700; }
+.guest-bar a {
+  flex: none;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+html[data-theme="dark"] .guest-bar a { color: #0a0912; }

@@ -110,6 +110,7 @@
 
   function askModel(opts) {
     var L = window.MunjizLLM;
+    if (window.AeonGuest && !window.AeonGuest.allow()) return Promise.reject(new Error("guest_limit"));
     if (!L || !L.skill) return Promise.reject(new Error("model_unavailable"));
     return L.skill({
       system: opts.system,
@@ -122,6 +123,7 @@
 
   function modelErrorText(e) {
     var m = (e && (e.userMessage || e.message)) || "";
+    if (/guest_limit/.test(m)) return "انتهى حدّ اليوم في جلسة الضيف. أنشئ حسابًا من شاشة الحساب لتكمل بلا حد.";
     if (/model_unavailable/.test(m)) return "خدمة الموديل غير متاحة الآن. حدّث الصفحة وجرّب تاني.";
     if (/stopped/.test(m)) return "توقف الطلب.";
     if (m && m.length < 160 && !/^HTTP|skill_failed|attach_failed/.test(m)) return m;

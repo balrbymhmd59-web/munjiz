@@ -720,11 +720,16 @@
       const reg = loadRegistry();
       const target = keyFor(profile.uid);
       let migrated = false;
-      if (!localStorage.getItem(target) && !currentUid && hasData(state)) {
+      // ضيف داخل بحساب جديد: بيانات الجلسة تنتقل إلى الحساب نفسه
+      let guestUid = "";
+      try { guestUid = localStorage.getItem("munjiz.guest.uid") || ""; } catch (e) {}
+      const fromGuest = !!guestUid && currentUid === guestUid;
+      if (!localStorage.getItem(target) && (!currentUid || fromGuest) && hasData(state)) {
         try { localStorage.setItem(target, JSON.stringify(state)); migrated = true; } catch (e) {}
       }
       if (migrated) {
-        try { localStorage.removeItem(keyFor("")); } catch (e) {}
+        try { localStorage.removeItem(keyFor(fromGuest ? currentUid : "")); } catch (e) {}
+        if (fromGuest) { try { localStorage.removeItem("munjiz.guest.uid"); } catch (e) {} }
       }
       currentUid = profile.uid;
       reg.current = profile.uid;

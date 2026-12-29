@@ -644,6 +644,8 @@
     if (goal.length < 2 && pending.length) goal = "اقرأ هذا المرفق وأخبرني بما فيه.";
     if (goal.length < 2) { toast("اكتب رسالة أولًا"); return; }
     if (!online) { toast("إرسال رسالة جديدة يحتاج اتصالًا بالإنترنت"); return; }
+    // حد الضيف اليومي: يُحسب قبل بدء أي تشغيل
+    if (window.AeonGuest && !window.AeonGuest.allow()) return;
 
     // طلب مجدول؟ («كل صباح ٨ الصبح ابعتلي ملخص يومي»)
     if (!(opts && opts.skipSched)) {
@@ -2635,6 +2637,28 @@
     const others = acc.list.filter((a) => a.uid !== acc.current);
     let body;
 
+    // جلسة ضيف: شاشة حساب مبسّطة + نموذج إنشاء حساب يحتفظ بالمحادثة
+    if (window.AeonGuest && window.AeonGuest.isGuest()) {
+      const g = window.AeonGuest.info();
+      accMode.mode = "up";
+      view.innerHTML =
+        '<section class="gate">' +
+          '<div class="gate-brand">' + ICON.spark + "</div>" +
+          '<h1 class="gate-name">جلسة ضيف</h1>' +
+          '<p class="gate-sub">' + (g.expired
+            ? "انتهت جلسة الضيف. أنشئ حسابًا وتنتقل محادثاتك إليه كما هي."
+            : "أنت تستخدم Aeon بلا حساب. لك " + g.cap + " رسالة في اليوم، والجلسة " + g.hours + " ساعة.") + "</p>" +
+          '<div class="acc-card">' +
+            '<div class="acc-sync"><span class="dot ' + (g.expired ? "" : "ok") + '"></span>' +
+              (g.expired ? "انتهت الجلسة" : "متبقٍ اليوم " + g.left + " من " + g.cap) + "</div>" +
+          "</div>" +
+          '<div class="acc-card" style="margin-top:12px">' + authFormHTML(false, C && !C.isWebView()) + "</div>" +
+          '<p class="gate-foot">كل ما كتبته في جلسة الضيف ينتقل إلى حسابك الجديد، ويُحفظ على أي جهاز تدخل منه.</p>' +
+        "</section>";
+      bindAuthForm();
+      return;
+    }
+
     if (me) {
       body = '<div class="acc-card">' +
         '<div class="acc-me">' +
@@ -2646,7 +2670,8 @@
         '<div class="acc-sync"><span class="dot ' + (syncLabel() === "متزامن" ? "ok" : "") + '"></span>' + esc(syncLabel()) + "</div>" +
         '<button class="btn-wide" id="acc-sync">مزامنة الآن</button>' +
         (me.role === "founder"
-          ? '<button class="btn-check" id="acc-admin" style="margin-top:10px">لوحة المؤسس</button>'
+          ? '<button class="btn-check" id="acc-admin" style="margin-top:10px">لوحة المؤسس</button>' +
+            '<button class="btn-check" id="acc-guest-link" style="margin-top:10px">رابط ضيف (مرة واحدة)</button>'
           : "") +
         '<button class="btn-check" id="acc-settings" style="margin-top:10px">الإعدادات</button>' +
         '<button class="btn-check" id="acc-out" style="margin-top:10px">تسجيل الخروج</button>' +
@@ -2675,6 +2700,9 @@
 
     const adminBtn = document.getElementById("acc-admin");
     if (adminBtn) adminBtn.addEventListener("click", () => { location.hash = "#/admin"; });
+
+    const guestBtn = document.getElementById("acc-guest-link");
+    if (guestBtn) guestBtn.addEventListener("click", () => { if (window.AeonGuest) window.AeonGuest.mintSheet(); });
 
     const setBtn = document.getElementById("acc-settings");
     if (setBtn) setBtn.addEventListener("click", openSettings);
@@ -3398,6 +3426,11 @@
   }
 
   function route() {
+    // باب الضيف: رابط مستعمل، أو جلسة منتهية، أو جلسة بتُفتح الآن
+    if (window.AeonGuest) {
+      const block = window.AeonGuest.blocking();
+      if (block) { window.AeonGuest.renderBlock(); return; }
+    }
     if (authState !== "in") { renderGate(); return; }
     // أي تنقّل يقفل الشيت المفتوح: زرار الرجوع في أندرويد يغيّر المسار
     // من غير ما يقفل الشيت، فكان المستخدم يوصل لشاشة تانية والشيت لسه فوقها.
@@ -3592,6 +3625,11 @@
   window.addEventListener("offline", () => { online = false; toast("انقطع الاتصال"); route(); });
 
   window.MunjizApp = {
+    route: () => route(),
+    openSheet: (t, h) => openSheet(t, h),
+    closeSheet: (i) => closeSheet(i),
+    toast: toast,
+    copy: copyText,
     openMenu, openInstallHelp, openSettings, openMemory, openBackup, openChats: renderChats,
     setOnline: (v) => { online = !!v; route(); },
     attach: (list) => { pending = Array.isArray(list) ? list : []; renderAttachBar(); return pending.length; },
@@ -3625,9 +3663,11 @@
      بنقف على شاشة الدخول — مفيش وصول للمحادثات ولا الإعدادات. */
   if (C) {
     C.attachStore(S);
+    if (window.AeonGuest) window.AeonGuest.init();
     C.onAuth((p) => {
       me = p || null;
       authState = p ? "in" : "out";
+      if (window.AeonGuest) window.AeonGuest.afterAuth(p);
       if (!p) { accMode.mode = "in"; accMode.error = ""; accMode.notice = ""; }
       route();
       if (p) {
