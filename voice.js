@@ -11,7 +11,7 @@
    ============================================================ */
 
 (function () {
-  const SRV = "https://aeon-server.netlify.app/.netlify/functions/speech";
+  const SRV = "https://aeon-voice.balrbymhmd59.workers.dev/";
   const hasRecorder = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   const hasSR = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const hasSynth = () => !!window.speechSynthesis;
