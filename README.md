@@ -112,3 +112,4 @@ cd munjiz && python3 -m http.server 8080
 | Chat reading Gmail | Connectors screen |
 | --- | --- |
 | ![chat](shot-chat.png) | ![connectors](shot-connectors.png) |
+
