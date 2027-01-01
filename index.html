@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Aeon — وكيل ذكي بينفّذ مهامك</title>
-  <meta name="description" content="Aeon: وكيل ذكاء اصطناعي عربي. اكتب الهدف، وهو ينفّذه خطوة خطوة بأدوات حقيقية." />
+  <title>إيون Aeon — وكيل ذكي ينفّذ مهامك</title>
+  <meta name="description" content="إيون (Aeon): وكيل ذكاء اصطناعي عربي بالفصحى. محادثة وذاكرة ومشاريع ومهارات وصوت، وتنفيذ مهام بأدوات حقيقية." />
 
   <!-- التطبيق المثبَّت: بلا شريط عنوان، وبألواننا -->
   <meta name="theme-color" content="#000000" />
@@ -21,6 +21,13 @@
         var reg = JSON.parse(localStorage.getItem("munjiz.accounts") || "{}");
         var key = "munjiz.v2" + (reg && reg.current ? "@" + reg.current : "");
         var raw = localStorage.getItem(key);
+        if (!raw) {
+          // احتياطي: أي نسخة محفوظة على الجهاز تحمل المظهر الغامق
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (k && k.indexOf("munjiz.v2") === 0) { raw = localStorage.getItem(k); if (raw) break; }
+          }
+        }
         var theme = raw ? (JSON.parse(raw).settings || {}).theme : "";
         if (theme === "dark") {
           document.documentElement.dataset.theme = "dark";
@@ -38,9 +45,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="fonts.css?v=71" />
-  <link rel="stylesheet" href="styles.css?v=71" />
-  <link rel="stylesheet" href="skills.css?v=71" />
+  <link rel="stylesheet" href="fonts.css?v=72" />
+  <link rel="stylesheet" href="styles.css?v=72" />
+  <link rel="stylesheet" href="skills.css?v=72" />
 </head>
 <body>
   <!--
@@ -63,7 +70,7 @@
           <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>
         </svg>
       </button>
-      <input id="goal" type="text" placeholder="اسأل Aeon" autocomplete="off" enterkeyhint="send" />
+      <input id="goal" type="text" placeholder="اسأل إيون" autocomplete="off" enterkeyhint="send" />
       <button class="round-btn accent" id="send-btn" aria-label="ابدأ">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
           <path d="M12 5v14M5 12h14"/>
@@ -85,20 +92,20 @@
     </div>
   </div>
 
-  <script src="store.js?v=71"></script>
-  <script src="guest.js?v=71"></script>
-  <script src="firebase.js?v=71"></script>
-  <script src="tools.js?v=71"></script>
-  <script src="llm.js?v=71"></script>
-  <script src="agent.js?v=71"></script>
-  <script src="bg.js?v=71"></script>
-  <script src="artifacts.js?v=71"></script>
-  <script src="connectors.js?v=71"></script>
-  <script src="srv.js?v=71"></script>
-  <script src="notify.js?v=71"></script>
-  <script src="cron.js?v=71"></script>
-  <script src="voice.js?v=71"></script>
-  <script src="skills.js?v=71"></script>
-  <script src="app.js?v=71"></script>
+  <script src="store.js?v=72"></script>
+  <script src="guest.js?v=72"></script>
+  <script src="firebase.js?v=72"></script>
+  <script src="tools.js?v=72"></script>
+  <script src="llm.js?v=72"></script>
+  <script src="agent.js?v=72"></script>
+  <script src="bg.js?v=72"></script>
+  <script src="artifacts.js?v=72"></script>
+  <script src="connectors.js?v=72"></script>
+  <script src="srv.js?v=72"></script>
+  <script src="notify.js?v=72"></script>
+  <script src="cron.js?v=72"></script>
+  <script src="voice.js?v=72"></script>
+  <script src="skills.js?v=72"></script>
+  <script src="app.js?v=72"></script>
 </body>
 </html>

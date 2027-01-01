@@ -134,6 +134,12 @@ function makeStore(ctx) {
     addMemory: function (t) {
       const s = String(t || "").replace(/\s+/g, " ").trim();
       if (s.length < 3) return null;
+      const normOf = function (x) {
+        return String(x || "").toLowerCase().replace(/[ً-ٰٟـ]/g, "")
+          .replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+          .replace(/[^\u0621-\u064A\u0660-\u0669a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+      };
+      if (ctx.memory.some(function (m) { return normOf(m) === normOf(s); })) return null;
       ctx.memory.unshift(s.slice(0, 220));
       if (ctx.memory.length > 20) ctx.memory.length = 20;
       const item = { id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: s.slice(0, 220), at: Date.now() };
@@ -248,6 +254,7 @@ async function runOne(job) {
     try {
       const started = globalThis.MunjizAgent.start(run.goal, {
         chatId: run.chatId,
+        history: Array.isArray(job.history) ? job.history.slice(-6) : [],
         hooks: {
           onEnd: function () { clearTimeout(guard); resolve(); }
         }
@@ -361,6 +368,11 @@ exports.handler = async function (event) {
       goal: String(body.goal),
       createdAt: body.createdAt,
       memory: body.memory,
+      history: Array.isArray(body.history)
+        ? body.history.slice(-6).map(function (h) {
+            return { goal: String((h && h.goal) || "").slice(0, 600), answer: String((h && h.answer) || "").slice(0, 800) };
+          })
+        : [],
       settings: body.settings,
       connections: body.connections
     });

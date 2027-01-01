@@ -326,8 +326,15 @@
     addMemory(text) {
       const t = String(text || "").replace(/\s+/g, " ").trim();
       if (t.length < 3) return null;
-      const norm = t.toLowerCase();
-      const dup = state.memory.some((m) => String(m.text).toLowerCase() === norm);
+      // منع التكرار القريب: تجاهل التشكيل والتطويل وعلامات الترقيم
+      // واختلافات الهمزة والتاء المربوطة والألف المقصورة عند المقارنة.
+      const normOf = (s) => String(s || "").toLowerCase()
+        .replace(/[ً-ٰٟـ]/g, "")
+        .replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+        .replace(/[^\u0621-\u064A\u0660-\u0669a-z0-9]+/g, " ")
+        .replace(/\s+/g, " ").trim();
+      const norm = normOf(t);
+      const dup = state.memory.some((m) => normOf(m.text) === norm);
       if (dup) return null;
       const item = { id: uid("m"), text: t.slice(0, 220), at: Date.now() };
       state.memory.unshift(item);

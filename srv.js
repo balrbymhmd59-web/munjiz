@@ -44,6 +44,10 @@
       uid: window.MunjizCloud.uid(),
       idToken: token,
       memory: (S().contextFor ? S().contextFor(run.chatId) : []).concat((S().memory() || []).map((m) => m.text)).slice(0, 20),
+      history: (S().chatRuns && run.chatId ? S().chatRuns(run.chatId) : [])
+        .filter((r) => r.id !== run.id && r.answer && r.status !== "running")
+        .slice(-6)
+        .map((r) => ({ goal: String(r.goal || "").slice(0, 600), answer: String(r.answer || "").slice(0, 800) })),
       // مفتاح المستخدم ما بيتبعتش للسيرفر أبدًا — السيرفر بيستخدم مفتاحه الخاص
       settings: { maxSteps: s.maxSteps, quality: s.quality },
       // التطبيقات المربوطة: عشان أدواتها تشتغل في التشغيل على السيرفر

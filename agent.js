@@ -54,9 +54,18 @@
         // سياق المشروع (لو المحادثة تابعة لمشروع) يجي قبل الذاكرة عشان يفضل في أول السياق
         const projCtx = store.contextFor ? store.contextFor(run.chatId) : [];
         const memory = projCtx.concat(store.memory().map((m) => m.text)).slice(0, 20);
+        // تاريخ المحادثة حرفيًا: أدوار سابقة مكتملة في نفس المحادثة،
+        // أو ما أرسله التطبيق صراحة (مسار الخادم).
+        let history = Array.isArray(o.history) ? o.history : [];
+        if (!history.length && store.chatRuns && run.chatId) {
+          history = store.chatRuns(run.chatId)
+            .filter((r) => r.id !== run.id && r.answer && r.status !== "running")
+            .slice(-6)
+            .map((r) => ({ goal: r.goal, answer: r.answer }));
+        }
         const direct = run.mode === "code" || run.mode === "artifact" || (run.attachments || []).length;
 
-        const smallTalk = !direct && window.MunjizLLM.isSmallTalk && window.MunjizLLM.isSmallTalk(run.goal);
+        const smallTalk = !direct && window.MunjizLLM.isSimpleChat && window.MunjizLLM.isSimpleChat(run.goal);
 
         if (direct) {
           /* ---------- مسار مباشر: مرفقات أو برمجة ---------- */
@@ -79,7 +88,7 @@
           /* ---------- تحية أو شكر: رد مباشر بلا خطة ولا أدوات ---------- */
           emit("onAnswerStart", run);
           const res = await window.MunjizLLM.chatReply(
-            { goal: run.goal, memory: memory }, ctrl, delta,
+            { goal: run.goal, memory: memory, history: history }, ctrl, delta,
             () => emit("onAnswerReset", run));
           run.answer = res.text;
           run.model = res.model;
@@ -87,7 +96,7 @@
         } else {
           /* ---------- 1) الخطة (تتخطّى لو بنكمّل) ---------- */
           if (!(isResume && run.plan && run.plan.length)) {
-            const plan = await window.MunjizLLM.plan(run.goal, ctrl, memory);
+            const plan = await window.MunjizLLM.plan(run.goal, ctrl, memory, history);
             if (ctrl.stopped) throw new Error("stopped");
             run.model = plan.model || "";
 
@@ -193,7 +202,7 @@
           if (!run.answer && !ctrl.stopped) {
             emit("onAnswerStart", run);
             const res = await window.MunjizLLM.answer(
-              { goal: run.goal, plan: run.plan, steps: run.steps, memory: memory },
+              { goal: run.goal, plan: run.plan, steps: run.steps, memory: memory, history: history },
               ctrl,
               delta,
               () => emit("onAnswerReset", run)
@@ -216,7 +225,7 @@
         emit("onEnd", run);
 
         /* ---------- 4) الذاكرة (في الخلفية) ---------- */
-        if (run.status === "done" && run.answer && run.mode !== "code" && window.MunjizLLM.extractMemory) {
+        if (run.status === "done" && run.answer && run.mode !== "code" && !smallTalk && window.MunjizLLM.extractMemory) {
           setTimeout(() => {
             window.MunjizLLM.extractMemory(run.goal, run.answer, memory)
               .then((facts) => {
@@ -283,7 +292,7 @@
     if (e && e.userMessage) return e.userMessage;
     const msg = String((e && e.message) || e || "");
     if (/attach_failed/i.test(msg)) {
-      return "تعذّر قراءة المرفق. جرّب صورة أوضح أو ملفًا أصغر، أو ألصق النص في الرسالة.";
+      return "تعذّر قراءة المرفق. حاول بصورة أوضح أو ملفًا أصغر، أو ألصق النص في الرسالة.";
     }
     if (/artifact_failed/i.test(msg)) {
       return "تعذّر بناء المعاينة الآن. أعد المحاولة بعد لحظات، أو اطلب صفحة أبسط.";
@@ -295,7 +304,7 @@
       return "النموذج المجاني لا يستجيب الآن، ربما بلغنا حد الاستخدام في الساعة. انتظر دقيقة ثم أعد المحاولة.";
     }
     if (/aborted|network|Failed to fetch|Load failed/i.test(msg)) {
-      return "انقطع الاتصال أثناء الرد. اضغط «كمّل من حيث توقّف» وأنا أكمّل.";
+      return "انقطع الاتصال أثناء الرد. اضغط «أكمل من حيث توقّف» وسأكمل.";
     }
     return "حدث خطأ أثناء التشغيل: " + msg.slice(0, 120);
   }

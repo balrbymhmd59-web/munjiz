@@ -124,7 +124,7 @@
   function modelErrorText(e) {
     var m = (e && (e.userMessage || e.message)) || "";
     if (/guest_limit/.test(m)) return "انتهى حدّ اليوم في جلسة الضيف. أنشئ حسابًا من شاشة الحساب لتكمل بلا حد.";
-    if (/model_unavailable/.test(m)) return "خدمة الموديل غير متاحة الآن. حدّث الصفحة وجرّب تاني.";
+    if (/model_unavailable/.test(m)) return "خدمة النموذج غير متاحة الآن. حدّث الصفحة وحاول مجددًا.";
     if (/stopped/.test(m)) return "توقف الطلب.";
     if (m && m.length < 160 && !/^HTTP|skill_failed|attach_failed/.test(m)) return m;
     return "تعذّر الوصول إلى الموديل الآن. تحقّق من الاتصال وجرّب مرة أخرى.";
@@ -247,38 +247,38 @@
   }
 
   var PERM_TEXT = {
-    mic: { t: "الميكروفون", d: "علشان تكلّم إيون بصوتك" },
-    camera: { t: "الكاميرا", d: "علشان تصوّر صفحة الكتاب" }
+    mic: { t: "الميكروفون", d: "لتحدث إيون بصوتك" },
+    camera: { t: "الكاميرا", d: "لتصوير صفحة الكتاب" }
   };
 
   function permCardHTML(kind, code) {
     var w = PERM_TEXT[kind] || PERM_TEXT.mic;
     var title, body;
     if (code === "unsupported") {
-      title = "الجهاز ده مايوصلش لـ" + w.t;
-      body = "إيون مش قادر يوصل لـ" + w.t + " على الجهاز ده. اكتب بدل ما تتكلم، أو جرّب من جهاز تاني.";
+      title = "لا يصل هذا الجهاز إلى " + w.t;
+      body = "لا يستطيع إيون الوصول إلى " + w.t + " على هذا الجهاز. اكتب بدلًا من التحدث، أو حاول من جهاز آخر.";
     } else if (code === "missing") {
-      title = "مالقيتش " + w.t;
-      body = "الجهاز مش لاقي " + w.t + " متاحة. وصّل واحدة أو جرّب من جهاز تاني.";
+      title = "لم نجد " + w.t;
+      body = "لا يجد الجهاز " + w.t + " متاحة. وصّل واحدة أو حاول من جهاز آخر.";
     } else if (code === "busy") {
       title = w.t + " مشغولة";
-      body = "فيه تطبيق تاني بيستخدم " + w.t + " دلوقتي. اقفله وجرّب تاني.";
+      body = "يستخدم تطبيق آخر " + w.t + " الآن. أغلقه وحاول مجددًا.";
     } else {
-      title = "إذن " + w.t + " مقفول";
-      body = "إنت رفضت الإذن قبل كده، فإيون مش هيقدر يستخدم " + w.t + " لوحده. افتحه من إعدادات الجهاز وبعدها اضغط «جرّب تاني».";
+      title = "إذن " + w.t + " مغلق";
+      body = "رفضت الإذن من قبل، فلن يستطيع إيون استخدام " + w.t + " وحده. افتحه من إعدادات الجهاز ثم اضغط «حاول مجددًا».";
     }
     return '<div class="sk-perm">' +
       "<b>" + esc(title) + "</b>" +
       "<p>" + esc(body) + "</p>" +
       (code === "denied"
         ? '<div class="sk-perm-steps">' +
-          "<b>أندرويد:</b> الإعدادات ← التطبيقات ← إيون ← الأذونات ← " + w.t + " ← اسمح، وارجع هنا." +
+          "<b>أندرويد:</b> الإعدادات ← التطبيقات ← إيون ← الأذونات ← " + w.t + " ← اسمح، ثم عد إلى هنا." +
           "<br><b>آيفون:</b> الإعدادات ← إيون ← " + w.t + " ← اسمح." +
           "</div>"
         : "") +
       '<div class="sk-row">' +
-      (code !== "unsupported" ? '<button class="sk-btn small" data-perm-retry="' + kind + '">جرّب تاني</button>' : "") +
-      '<button class="sk-btn small" data-perm-steps="' + kind + '">إزاي أسمح؟</button>' +
+      (code !== "unsupported" ? '<button class="sk-btn small" data-perm-retry="' + kind + '">حاول مجددًا</button>' : "") +
+      '<button class="sk-btn small" data-perm-steps="' + kind + '">كيف أسمح؟</button>' +
       "</div></div>";
   }
 
@@ -290,7 +290,7 @@
         askDevice(kind).then(function () {
           toast("تم السماح ✓");
           var host = b.closest(".sk-perm");
-          if (host) host.innerHTML = "<b>تمام، الإذن مفتوح دلوقتي.</b><p>اضغط الزرار تاني وكمّل.</p>";
+          if (host) host.innerHTML = "<b>حسنًا، الإذن مفتوح الآن.</b><p>اضغط الزر مجددًا وأكمل.</p>";
         }).catch(function (err) {
           b.disabled = false;
           var host = b.closest(".sk-perm");
@@ -419,14 +419,14 @@
     var meds = load("rafiq.data", { meds: [], appts: [], family: [] });
 
     var items = [
-      { id: "tutor", ic: "tutor", t: "المدرّس", d: "صوّر صفحة من كتابك أو اكتب سؤالك، واشرح لك بالعربي وأعمل لك أسئلة مراجعة.", s: tutorCount ? arNum(tutorCount) + " شرح محفوظ" : "" },
-      { id: "video", ic: "video", t: "مترجم الفيديو", d: "فيديو أجنبي يتحوّل عربي: ترجمة مرتّبة على الفيديو مع ملف ترجمة تنزّله.", s: "" },
+      { id: "tutor", ic: "tutor", t: "المدرّس", d: "صوّر صفحة من كتابك أو اكتب سؤالك، فيشرح لك بالعربية ويعدّ لك أسئلة مراجعة.", s: tutorCount ? arNum(tutorCount) + " شرح محفوظ" : "" },
+      { id: "video", ic: "video", t: "مترجم الفيديو", d: "فيديو أجنبي بالعربية: يحتاج نص الترجمة أو ملفها، ويخرج ترجمة مرتبة وملفًا تنزّله.", s: "" },
       { id: "rafiq", ic: "heart", t: "رفيق", d: "مساعد صوتي للكبار: يكلّمك ويسمعك، يذكّرك بالدوا والمواعيد، ويوصّلك بعيلتك.", s: meds.meds.length ? arNum(meds.meds.length) + " دواء مسجّل" : "" },
-      { id: "cards", ic: "cards", t: "الكروت", d: "ارفع ملزمة أو محاضرة، ويطلع لك كروت مراجعة وأسئلة تختبر نفسك بيها.", s: decks.length ? arNum(decks.length) + " مجموعة" : "" }
+      { id: "cards", ic: "cards", t: "الكروت", d: "ارفع ملزمة أو محاضرة، فيعدّ لك بطاقات مراجعة وأسئلة تختبر نفسك بها.", s: decks.length ? arNum(decks.length) + " مجموعة" : "" }
     ];
 
     screen(
-      '<p class="sk-lead">كل مهارة تشتغل لوحدها، وكل اللي تسجّله فيها يتحفظ على جهازك.</p>' +
+      '<p class="sk-lead">تعمل كل مهارة مستقلة، ويُحفظ كل ما تسجّله فيها على جهازك.</p>' +
       '<div class="sk-grid">' +
       items.map(function (it) {
         return '<a class="sk-card" href="#/skill/' + it.id + '">' +
@@ -554,7 +554,7 @@
   function renderTutor() {
     head("المدرّس", "صوّر صفحة أو اسأل سؤالًا", "#/skills");
     var r = tutorDraft.result;
-    var html = '<p class="sk-lead">صوّر صفحة من الكتاب، أو اكتب سؤالك، ويطلع لك شرح مبسّط وأسئلة مراجعة.</p>';
+    var html = '<p class="sk-lead">صوّر صفحة من الكتاب، أو اكتب سؤالك، فيخرج لك شرح مبسّط وأسئلة مراجعة.</p>';
 
     html += '<div class="seg" id="tt-mode">' +
       '<button data-mode="photo" class="' + (tutorDraft.mode === "photo" ? "on" : "") + '">صورة صفحة</button>' +
@@ -569,7 +569,7 @@
       html += '<div class="sk-row" style="margin-top:0">' +
         '<button class="sk-pick" id="tt-cam">' + ICON.camera + "صوّر الصفحة</button>" +
         '<button class="sk-pick" id="tt-pick">' + "اختر من الصور</button></div>" +
-        '<p class="hint" style="margin-top:8px;color:var(--dim);font-size:11.5px">صوّر الصفحة كاملة في نور جيد، وسيبها واضحة.</p>' +
+        '<p class="hint" style="margin-top:8px;color:var(--dim);font-size:11.5px">صوّر الصفحة كاملة في إضاءة جيدة، واجعلها واضحة.</p>' +
         '<div id="tt-perm"></div>';
     }
     html += "</div>";
@@ -615,7 +615,7 @@
       '<button class="sk-btn small" id="tt-reset">' + ICON.plus + "شرح جديد</button>" +
       "</div>";
     h += '<div class="sk-sec"><h3>اسأل سؤالًا عن الشرح</h3>' +
-      '<div class="field"><textarea id="tt-follow" placeholder="مثال: وضّح لي المثال ده تاني، أو: إيه الفرق بين ده وبين اللي خدناه قبل كده؟">' + esc(tutorDraft.followup) + "</textarea></div>" +
+      '<div class="field"><textarea id="tt-follow" placeholder="مثال: وضّح لي هذا المثال مجددًا، أو: ما الفرق بين هذا وما درسناه من قبل؟">' + esc(tutorDraft.followup) + "</textarea></div>" +
       '<div class="sk-row"><button class="sk-btn primary" id="tt-follow-go">اسأل</button></div>' +
       '<div id="tt-follow-out">' + (tutorDraft.followupAnswer ? '<div class="sk-note">' + esc(tutorDraft.followupAnswer) + "</div>" : "") + "</div></div>";
     return h;
@@ -746,7 +746,7 @@
     if (tutorDraft.busy) return;
     var q = String(tutorDraft.question || "").trim();
     var img = tutorDraft.image;
-    if (!q && !img) { toast("صوّر صفحة أو اكتب سؤالك الأول"); return; }
+    if (!q && !img) { toast("صوّر صفحة أو اكتب سؤالك أولًا"); return; }
 
     tutorDraft.busy = true;
     var out = $("#tt-out");
@@ -799,7 +799,7 @@
     var r = tutorDraft.result;
     var q = String(tutorDraft.followup || "").trim();
     if (!r) return;
-    if (!q) { toast("اكتب سؤالك الأول"); return; }
+    if (!q) { toast("اكتب سؤالك أولًا"); return; }
     var box = $("#tt-follow-out");
     if (box) box.innerHTML = '<div class="sk-load"><span class="sk-spin"></span> أفكر في السؤال…</div>';
     var context = "الشرح السابق:\n" + r.explain + (r.key ? "\n\nالفكرة الأساسية: " + r.key : "");
@@ -946,7 +946,7 @@
     var v = videoLoad();
     var yid = ytId(v.url);
 
-    var html = '<p class="sk-lead">ضع رابط الفيديو، وألصق نص الفيديو أو ارفع ملف ترجمته، ويطلع لك نص عربي مرتّب وملف ترجمة تنزّله.</p>';
+    var html = '<p class="sk-lead">رابط الفيديو وحده لا يكفي: ألصق نص الترجمة أو ارفع ملفها (srt / vtt)، فيخرج لك نص عربي مرتب وملف ترجمة تنزّله.</p>';
 
     html += '<div class="field"><label>رابط الفيديو</label>' +
       '<input id="vd-url" dir="ltr" placeholder="https://www.youtube.com/watch?v=…" value="' + esc(v.url) + '"></div>' +
@@ -961,9 +961,9 @@
 
     html += '<div class="sk-sec"><h3>نص الفيديو أو ملف الترجمة</h3>' +
       '<p class="hint" style="color:var(--dim);font-size:11.5px;line-height:1.8;margin:0 0 8px">' +
-      "من يوتيوب: اضغط <b>CC</b> تحت الفيديو ← الترجمة ← تنزيل، وارفع الملف هنا. ولو مفيش ملف، ألصق نص الفيديو عادي." +
+      "من يوتيوب: اضغط <b>CC</b> أسفل الفيديو ← الترجمة ← تنزيل، وارفع الملف هنا. وإن لم يوجد ملف، فألصق نص الترجمة مباشرة." +
       "</p>" +
-      '<div class="field"><textarea id="vd-text" dir="ltr" placeholder="Paste the video text or subtitle file content (srt / vtt)…">' + esc(v.raw) + "</textarea></div>" +
+      '<div class="field"><textarea id="vd-text" dir="ltr" placeholder="ألصق نص الترجمة أو محتوى ملف الترجمة (srt / vtt)…">' + esc(v.raw) + "</textarea></div>" +
       '<div class="sk-row">' +
       '<button class="sk-btn small" id="vd-file">' + ICON.file + "ارفع ملف ترجمة</button>" +
       '<button class="sk-btn primary" id="vd-go"' + (v.busy ? " disabled" : "") + ">" +
@@ -1003,7 +1003,7 @@
     var openBtn = $("#vd-open");
     if (openBtn) openBtn.addEventListener("click", function () {
       v.url = String((urlEl && urlEl.value) || "").trim();
-      if (!v.url) { toast("ضع رابط الفيديو الأول"); return; }
+      if (!v.url) { toast("ضع رابط الفيديو أولًا"); return; }
       save("video.last", { url: v.url, title: v.title, cues: v.cues, raw: v.raw });
       renderVideo();
     });
@@ -1026,7 +1026,7 @@
             v.cues = parsed;
             toast("قرأت " + arNum(parsed.length) + " سطر ترجمة");
           } else {
-            toast("الملف اتقرأ كنص عادي");
+            toast("قُرئ الملف نصًا عاديًا");
           }
           renderVideo();
         }).catch(function () { toast("تعذّر قراءة الملف"); });
@@ -1083,7 +1083,7 @@
     var urlNow = $("#vd-url");
     if (urlNow) v.url = String(urlNow.value || "").trim();
     var raw = String(v.raw || "").trim();
-    if (!raw) { toast("ألصق نص الفيديو أو ارفع ملف الترجمة الأول"); return; }
+    if (!raw) { toast("ألصق نص الترجمة أو ارفع ملفها أولًا"); return; }
 
     var cues = parseSubs(raw);
     if (!cues.length) cues = plainCues(raw);
@@ -1909,7 +1909,7 @@
     head("الكروت", "كروت مراجعة من ملزمتك", "#/skills");
     var decks = cardsDecks();
 
-    var html = '<p class="sk-lead">ارفع ملزمة أو محاضرة، ويطلع لك كروت مراجعة وأسئلة تختبر نفسك بيها.</p>';
+    var html = '<p class="sk-lead">ارفع ملزمة أو محاضرة، فيعدّ لك بطاقات مراجعة وأسئلة تختبر نفسك بها.</p>';
     html += '<div class="field"><label>النص</label>' +
       '<textarea id="cd-src" placeholder="ألصق نص الملزمة أو المحاضرة هنا…">' + esc(cardsState.source) + "</textarea></div>";
     html += '<div class="sk-row">' +

@@ -62,19 +62,20 @@
     "4) استخدم الأرقام الواردة في النتائج كما هي. لا رقم من عندك.",
     "5) إن فشلت خطوة فاذكر ذلك في سطر واحد بدل ادّعاء النجاح.",
     "6) بلا عناوين ولا جداول ولا ماركداون ثقيل؛ يمكنك تغليف كلمة أو رقم بـ **...** للتأكيد.",
-    "7) لا تزيد على ستة أسطر.",
-    "8) لا تكرّر نص الأدوات ولا تحكي ما فعلته الخطوات (مثل «تم حفظ الملاحظة» أو «تم الحفظ في الملاحظات»)؛ اكتب الرد نفسه فقط.",
+    "7) لا تزيد على ستة أسطر، والتزم بأي حدّ للطول أو الصيغة طلبه المستخدم حرفيًا.",
+    "8) لا تسرد حقائق الذاكرة ولا ما تعرفه عن المستخدم من تلقاء نفسك، ولا تذكر اسم النموذج.",
+    "9) لا تكرّر نص الأدوات ولا تحكي ما فعلته الخطوات (مثل «تم حفظ الملاحظة» أو «تم الحفظ في الملاحظات»)؛ اكتب الرد نفسه فقط.",
     MSA_RULE
   ].join("\n");
 
   // رد محادثة قصير: للتحية والشكر والكلام العادي — بلا خطة ولا أدوات
   const CHAT_SYS = [
-    "أنت «Aeon»، مساعد عربي ودود.",
-    "رد على رسالة المستخدم ردًّا طبيعيًا قصيرًا (سطر أو سطران).",
-    "1) لا تذكر خطوات ولا أدوات ولا حفظ ملاحظات.",
-    "2) لو كانت تحية، ردّ التحية واسأله كيف تساعد.",
-    "3) لو كان شكرًا، ردّ بشكر قصير.",
-    "4) لو كان سؤالًا عنك، عرّف نفسك في سطر.",
+    "أنت «إيون» (Aeon)، مساعد عربي ودود.",
+    "رد على رسالة المستخدم مباشرة وباختصار، والتزم حرفيًا بأي حدّ يطلبه للطول أو الصيغة: إن طلب جملة واحدة فأجب بجملة واحدة فقط.",
+    "1) لا تذكر خطوات ولا أدوات ولا حفظ ملاحظات، ولا تذكر اسم النموذج أو أي بنية داخلية.",
+    "2) رسائل المحادثة السابقة المرفقة هي كلام المستخدم وكلامك حرفيًا؛ إن سأل عنها فاقتبس منها كما هي.",
+    "3) حقائق الذاكرة المرفقة سياق داخلي: استخدمها فقط إن كانت ذات صلة مباشرة بالسؤال، ولا تسردها ولا تعدّد ما تعرفه عن المستخدم من تلقاء نفسك.",
+    "4) إن كانت تحية، ردّ التحية واسأله كيف تساعد. وإن كان سؤالًا عنك، عرّف نفسك في جملة واحدة.",
     MSA_RULE
   ].join("\n");
 
@@ -85,6 +86,63 @@
     const t = String(text || "").trim();
     if (!t || t.length > 40) return false;
     return SMALL_TALK.test(t);
+  }
+
+  // محادثة بسيطة: سؤال قصير أو كلام عن المحادثة نفسها — رد مباشر بلا خطة ولا أدوات.
+  // أي إشارة إلى بحث/حساب/تنفيذ/معلومة حديثة تُخرجها إلى مسار الوكيل الكامل.
+  const TOOL_INTENT = /(ابحث|بحث|افتح|رابط|موقع|سعر|أسعار|طقس|أخبار|اليوم|الآن|حاليًا|احسب|حساب|كم يساوي|نفّذ|نفذ|شغّل|أرسل|احجز|اشتري|حمّل|نزّل|جدول|مهمة|مهام|تذكير|ذكّرني|ملاحظة|احفظ|سجّل|برمج|كود|صفحة|تطبيق|لعبة|حلّل|حلل|قارن|خطّط|خطط|ابنِ|اصنع|أنشئ|صمّم|طوّر|أصلح|ترجم|لخّص هذا|اقرأ|بريدي|تقويمي|درايف|جيميل|github)/i;
+  function isSimpleChat(text) {
+    const t = String(text || "").trim();
+    if (!t || t.length > 180) return false;
+    if (isSmallTalk(t)) return true;
+    if (/https?:\/\//i.test(t)) return false;
+    if (TOOL_INTENT.test(t)) return false;
+    if (/\d\s*[-+*/x×÷=]\s*\d/.test(t)) return false;
+    // سؤال عن المحادثة نفسها أو عن المساعد أو تحية مع سؤال قصير
+    if (/(رسالتي|رسالتك|قلت|قلته|محادثتنا|أول كلمة|آخر كلمة|عرّف بنفسك|عرف بنفسك|من أنت|ما اسمك|اسمك إيه|تتذكر|تذكر ما)/.test(t)) return true;
+    if (/^(مرحبًا|مرحبا|السلام عليكم|أهلًا|اهلا|هلا|صباح|مساء)[\s،,!.]/.test(t) && t.length <= 120) return true;
+    if (/^(ما|من|هل|كيف|لماذا|متى|أين|كم عمر|اشرح|عرّف|عرف|اكتب|قل|اذكر)\b/.test(t) && t.length <= 140) return true;
+    return t.length <= 60 && /[؟?]$/.test(t);
+  }
+
+  // ذاكرة ذات صلة فقط: لا تُحقن الذاكرة كلها في كل رد.
+  const MEM_STOP = { "المستخدم": 1, "يفضل": 1, "يحب": 1, "يريد": 1, "عنده": 1, "لديه": 1, "في": 1, "من": 1, "إلى": 1, "على": 1, "أن": 1, "ما": 1, "هو": 1, "هي": 1 };
+  function memTokens(s) {
+    return String(s || "").replace(/[ً-ٰٟ]/g, "").split(/[^\u0621-\u064A\u0660-\u0669a-zA-Z0-9]+/)
+      .filter((w) => w.length >= 3 && !MEM_STOP[w]);
+  }
+  function relevantMemory(goal, memory, cap) {
+    const list = (memory || []).filter(Boolean).map(String);
+    if (!list.length) return [];
+    const out = [];
+    // سياق المشروع الحالي يبقى دائمًا (أول عنصرين كحد أقصى)
+    list.forEach((m) => {
+      if (out.length < 2 && /^(المستخدم يعمل داخل مشروع|محادثات سابقة في نفس المشروع|ملفات المشروع)/.test(m)) out.push(m);
+    });
+    const rest = list.filter((m) => out.indexOf(m) < 0);
+    const asksAboutUser = /(اسمي|عني|عنّي|تتذكر|ذاكرتك|مشروعي|مشاريعي|أحب|أفضل|أعمل|مهنتي|أين أعيش|عمري)/.test(String(goal || ""));
+    if (asksAboutUser) return out.concat(rest.slice(0, (cap || 6) - out.length));
+    const gt = {};
+    memTokens(goal).forEach((w) => { gt[w] = 1; });
+    const scored = rest.map((m, i) => {
+      let score = 0;
+      memTokens(m).forEach((w) => { if (gt[w]) score++; });
+      return { m: m, i: i, score: score };
+    }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.i - b.i);
+    return out.concat(scored.slice(0, Math.max(0, (cap || 6) - out.length)).map((x) => x.m));
+  }
+
+  // تاريخ المحادثة كرسائل حقيقية حرفية، لا كبنية داخلية مقتبسة.
+  function historyMessages(history) {
+    const out = [];
+    (Array.isArray(history) ? history : []).slice(-6).forEach((h) => {
+      if (!h) return;
+      const g = String(h.goal || h.user || "").trim();
+      const a = String(h.answer || h.assistant || "").trim();
+      if (g) out.push({ role: "user", content: g.slice(0, 600) });
+      if (a) out.push({ role: "assistant", content: a.slice(0, 800) });
+    });
+    return out;
   }
 
   const ATTACH_SYS = [
@@ -510,13 +568,12 @@
   }
 
   // خطة عبر موديل نصي بيرجع JSON (الأسرع في القياس)
-  async function planByJSON(p, goal, ctrl, plain, memory) {
+  async function planByJSON(p, goal, ctrl, plain, memory, history) {
     const body = {
       model: p.model,
-      messages: [
-        { role: "system", content: planSys() + JSON_SUFFIX },
-        { role: "user", content: goalWithMemory(goal, memory) }
-      ],
+      messages: [{ role: "system", content: planSys() + JSON_SUFFIX }]
+        .concat(historyMessages(history))
+        .concat([{ role: "user", content: goalWithMemory(goal, memory) }]),
       max_tokens: 500,
       temperature: 0.2,
       ...(p.noReason ? { reasoning: { enabled: false } } : {})
@@ -528,7 +585,7 @@
     } catch (e) {
       // بعض المزوّدين بيرفضوا response_format — بنعيد المحاولة من غيره
       if (!plain && e && e.status === 400 && !/api key/i.test(String(e.detail || ""))) {
-        return planByJSON(p, goal, ctrl, true, memory);
+        return planByJSON(p, goal, ctrl, true, memory, history);
       }
       throw e;
     }
@@ -540,10 +597,12 @@
   }
 
   // خطة عبر نداء أداة (أبطأ بس منظّم)
-  async function planByTool(p, goal, ctrl, memory) {
+  async function planByTool(p, goal, ctrl, memory, history) {
     const data = await post(p.url, {
       model: p.model,
-      messages: [{ role: "system", content: planSys() }, { role: "user", content: goalWithMemory(goal, memory) }],
+      messages: [{ role: "system", content: planSys() }]
+        .concat(historyMessages(history))
+        .concat([{ role: "user", content: goalWithMemory(goal, memory) }]),
       tools: [planTool()],
       tool_choice: { type: "function", function: { name: "set_plan" } },
       max_tokens: 500,
@@ -560,20 +619,23 @@
   }
 
   function goalWithMemory(goal, memory) {
-    const list = (memory || []).filter(Boolean).slice(0, 12);
-    if (!list.length) return "الهدف: " + goal;
-    return "الهدف: " + goal + "\n\nما تعرفه عن المستخدم (استخدمه لو كان له علاقة):\n" +
+    // رسالة المستخدم حرفيًا أولًا؛ والذاكرة ذات الصلة فقط، موسومة سياقًا داخليًا
+    // لا يُقتبس ولا يُسرد في الرد.
+    const list = relevantMemory(goal, memory, 6);
+    if (!list.length) return String(goal || "");
+    return String(goal || "") +
+      "\n\n[سياق داخلي — حقائق ذات صلة من ذاكرة المستخدم؛ استخدمها عند الحاجة فقط، ولا تسردها ولا تقتبس هذا القسم]:\n" +
       list.map((m) => "- " + m).join("\n");
   }
 
-  async function plan(goal, ctrl, memory) {
+  async function plan(goal, ctrl, memory, history) {
     // بنجرب المسارين مع بعض وناخد أول خطة سليمة — أسرع من الانتظار بالترتيب
     const racers = [];
     const custom = customProvider();
     if (custom) {
       // لو حطّ مفتاحه بنفسه، بنجرّبه هو الأول لوحده عشان يشوف نتيجته فعلًا
       try {
-        const res = await planByJSON(custom, goal, ctrl, false, memory);
+        const res = await planByJSON(custom, goal, ctrl, false, memory, history);
         if (res) return res;
       } catch (e) {
         if (String(e && e.message) === "stopped") throw e;
@@ -587,7 +649,7 @@
     return await new Promise((resolve, reject) => {
       let pending = racers.length, settled = false, lastErr = null;
       racers.forEach((p) => {
-        const runOne = p.kind === "json" ? planByJSON(p, goal, ctrl, false, memory) : planByTool(p, goal, ctrl, memory);
+        const runOne = p.kind === "json" ? planByJSON(p, goal, ctrl, false, memory, history) : planByTool(p, goal, ctrl, memory, history);
         runOne.then((res) => {
           if (settled) return;
           if (res) { settled = true; resolve(res); return; }
@@ -606,7 +668,7 @@
 
   async function adapt(state, ctrl) {
     const tools = window.MunjizTools.schemas.concat([window.MunjizTools.FINISH_SCHEMA]);
-    const lines = ["الهدف: " + state.goal, "", "ما حدث:"];
+    const lines = ["طلب المستخدم: " + state.goal, "", "ما حدث:"];
     state.steps.forEach((s) => {
       lines.push("[" + s.n + "] " + s.tool + " " + JSON.stringify(s.args || {}) + " → " +
         (s.ok ? "نجحت: " : "فشلت: ") + String(s.result || "").slice(0, 400));
@@ -658,7 +720,7 @@
       'أعد JSON فقط: {"expression":"..."}',
       "لا تخمّن أي رقم غير موجود في النتائج. إن لم تجد الرقم المطلوب فأعد {\"expression\":\"\"}."
     ].join("\n");
-    const user = "الهدف: " + state.goal + "\n\nالنتائج:\n" + results +
+    const user = "طلب المستخدم: " + state.goal + "\n\nالنتائج:\n" + results +
       "\n\nإن لم يوجد في النتائج رقم يصلح للحساب فأعد تعبيرًا فارغًا.";
     const chain = [];
     const custom = customProvider();
@@ -700,26 +762,29 @@
     state.steps.forEach((s) => {
       parts.push("[" + s.n + "] " + s.tool + " → " + (s.ok ? "" : "فشلت: ") + String(s.result || "").slice(0, 700));
     });
-    return parts.join("\n") || "(مفيش نتايج)";
+    return parts.join("\n") || "(لا نتائج)";
   }
 
   async function chatReply(state, ctrl, onDelta, onReset) {
     const chain = [];
     const custom = customProvider();
-    if (custom) chain.push({ url: custom.url, key: custom.key, model: custom.model, maxTokens: 200 });
-    TEXT_MODELS.forEach((m) => chain.push({ url: KILO, model: m.model, noReason: m.noReason, maxTokens: 200 }));
-    chain.push({ url: POLLI, model: "openai", maxTokens: 200 });
+    if (custom) chain.push({ url: custom.url, key: custom.key, model: custom.model, maxTokens: 350 });
+    TEXT_MODELS.forEach((m) => chain.push({ url: KILO, model: m.model, noReason: m.noReason, maxTokens: 350 }));
+    chain.push({ url: POLLI, model: "openai", maxTokens: 350 });
 
-    const messages = [
-      { role: "system", content: CHAT_SYS },
-      { role: "user", content: String(state.goal || "") }
-    ];
+    const mem = relevantMemory(state.goal, state.memory, 6);
+    const sys = mem.length
+      ? CHAT_SYS + "\nحقائق ذات صلة من ذاكرة المستخدم (سياق داخلي، لا تسردها):\n" + mem.map((m) => "- " + m).join("\n")
+      : CHAT_SYS;
+    const messages = [{ role: "system", content: sys }]
+      .concat(historyMessages(state.history))
+      .concat([{ role: "user", content: String(state.goal || "") }]);
 
     let best = "";
     for (const p of chain) {
       if (ctrl && ctrl.stopped) throw new Error("stopped");
       try {
-        const body = { model: p.model, messages: messages, max_tokens: 200, temperature: 0.5 };
+        const body = { model: p.model, messages: messages, max_tokens: 350, temperature: 0.5 };
         const extra = p.noReason ? { reasoning: { enabled: false } } : null;
         let text;
         try {
@@ -753,10 +818,10 @@
     TEXT_MODELS.forEach((m) => chain.push({ url: KILO, model: m.model, noReason: m.noReason, maxTokens: m.maxTokens }));
     chain.push({ url: POLLI, model: "openai", maxTokens: 500 });
 
-    const messages = [
-      { role: "system", content: ANSWER_SYS },
-      { role: "user", content: goalWithMemory(state.goal, state.memory) + "\n\nالنتايج:\n" + resultsText(state) }
-    ];
+    const messages = [{ role: "system", content: ANSWER_SYS }]
+      .concat(historyMessages(state.history))
+      .concat([{ role: "user", content: goalWithMemory(state.goal, state.memory) +
+        "\n\n[نتائج الأدوات — سياق داخلي، لا تقتبس هذا القسم ولا تذكر بنيته]:\n" + resultsText(state) }]);
 
     let best = "";
     for (const p of chain) {
@@ -889,7 +954,7 @@
     chain.push({ url: KILO, model: "nvidia/nemotron-3.5-super-vl:free", noReason: true, maxTokens: 3500 });
     chain.push({ url: KILO, model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", maxTokens: 3500 });
 
-    const mem = (state.memory || []).slice(0, 8);
+    const mem = relevantMemory(state.goal, state.memory, 6);
     const user = "الطلب: " + String(state.goal || "").slice(0, 1200) +
       (mem.length ? "\n\nما تعرفه عن المستخدم:\n- " + mem.join("\n- ") : "") +
       (state.note ? "\n\nملاحظات: " + String(state.note).slice(0, 600) : "");
@@ -932,7 +997,7 @@
       "كل حقيقة في سطر واحد قصير بالعربية الفصحى. لو لا يوجد جديد أعد {\"facts\":[]}."
     ].join("\n");
     const user = "المعروف سابقًا:\n" + ((known || []).join("\n") || "(لا شيء)") +
-      "\n\nالهدف:\n" + String(goal || "").slice(0, 600) +
+      "\n\nطلب المستخدم:\n" + String(goal || "").slice(0, 600) +
       "\n\nالجواب:\n" + String(answer || "").slice(0, 900);
     for (const p of chain) {
       try {
@@ -1020,6 +1085,7 @@
     answer: answer,
     chatReply: chatReply,
     isSmallTalk: isSmallTalk,
+    isSimpleChat: isSimpleChat,
     answerWithAttachments: answerWithAttachments,
     codeAnswer: codeAnswer,
     artifactAnswer: artifactAnswer,

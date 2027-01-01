@@ -105,7 +105,7 @@
     window.addEventListener("appinstalled", () => {
       installed = true;
       installPrompt = null;
-      toast("تم تثبيت Aeon");
+      toast("تم تثبيت إيون");
     });
   }
 
@@ -133,20 +133,20 @@
     openSheet("تثبيت التطبيق",
       (ios
         ? '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0 0 14px">' +
-          "لتثبيت Aeon على الآيفون من متصفح سفاري:" +
+          "لتثبيت إيون على الآيفون من متصفح سفاري:" +
           "<br>1) اضغط زر المشاركة في أسفل الشاشة (المربّع الذي يخرج منه سهم)." +
           "<br>2) اختر «إضافة إلى الشاشة الرئيسية»." +
           "<br>3) اضغط «إضافة» في أعلى الشاشة." +
-          "<br><br>بعدها يفتح Aeon كتطبيق مستقل، بلا شريط عنوان." +
+          "<br><br>بعدها يفتح إيون كتطبيق مستقل، بلا شريط عنوان." +
           "</p>"
         : '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0 0 14px">' +
-          "لتثبيت Aeon على أندرويد من متصفح كروم:" +
+          "لتثبيت إيون على أندرويد من متصفح كروم:" +
           "<br>1) اضغط قائمة النقاط الثلاث في أعلى المتصفح." +
           "<br>2) اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»." +
           "<br>3) أكّد التثبيت." +
-          "<br><br>بعدها يفتح Aeon كتطبيق مستقل، بلا شريط عنوان." +
+          "<br><br>بعدها يفتح إيون كتطبيق مستقل، بلا شريط عنوان." +
           "</p>") +
-      (isStandalone() ? '<p class="hint">Aeon مفتوح الآن كتطبيق مثبَّت.</p>' : ""));
+      (isStandalone() ? '<p class="hint">إيون مفتوح الآن كتطبيق مثبَّت.</p>' : ""));
   }
 
   /* ---------------- أيقونات ---------------- */
@@ -238,8 +238,8 @@
       '<button class="menu-item" id="m-account"><span class="ico">' + ICON.user + "</span>الحساب<small>" +
         esc(accountLabel()) + "</small></button>" +
       '<button class="menu-item" id="m-conn"><span class="ico">' + ICON.link + "</span>الربط<small>" +
-        (connCount() ? connCount() + " مربوط" : "›") + "</small></button>" +
-      '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة Aeon<small>" + stats.memory + "</small></button>" +
+        (connCount() ? String(connCount()) : "›") + "</small></button>" +
+      '<button class="menu-item" id="m-memory"><span class="ico">' + ICON.brain + "</span>ذاكرة إيون<small>" + stats.memory + "</small></button>" +
       '<button class="menu-item" id="m-voice"><span class="ico">' + ICON.speaker + "</span>الوضع الصوتي<small>" +
         (voiceOn ? "مفعّل" : "متوقف") + "</small></button>" +
       '<button class="menu-item" id="m-theme"><span class="ico">' + ICON.theme + "</span>المظهر" +
@@ -251,7 +251,7 @@
       (showInstallItem()
         ? '<button class="menu-item" id="m-install"><span class="ico">' + ICON.install + "</span>ثبّت التطبيق<small>›</small></button>"
         : "") +
-      '<button class="menu-item" id="m-about"><span class="ico">' + ICON.info + "</span>عن Aeon</button>");
+      '<button class="menu-item" id="m-about"><span class="ico">' + ICON.info + "</span>عن إيون</button>");
 
     const inst = document.getElementById("m-install");
     if (inst) inst.addEventListener("click", doInstall);
@@ -517,11 +517,11 @@
 
   function openAbout() {
     const st = S.stats();
-    openSheet("عن Aeon",
+    openSheet("عن إيون",
       '<p class="small-note" style="text-align:right;font-size:14px;line-height:2;margin:0">' +
-      "Aeon وكيل ذكي يعمل داخل المتصفح: يضع خطة، وينفّذها بأدوات حقيقية (حساب، بحث، قراءة صفحات، برمجة، ملاحظات)، ويعرض كل خطوة أثناء تنفيذها." +
-      "<br><br>التطبيق بحساب: تسجّل بإيميل وكلمة سر، ومحادثاتك وذاكرتك تُحفظ على حسابك وتُزامَن بين أجهزتك، وتبقى منها نسخة على جهازك للعمل بلا إنترنت." +
-      "<br><br>لا شيء يُرسل إلى أحد غير النموذج الذي يكتب الجواب. ولو مسحت بيانات المتصفح، دخولك بحسابك يُعيد محادثاتك، وفي القائمة نسخة احتياطية متى شئت." +
+      "إيون (Aeon) وكيل ذكي يعمل داخل المتصفح: يضع خطة، وينفّذها بأدوات حقيقية (حساب، بحث، قراءة صفحات، برمجة، ملاحظات)، ويعرض كل خطوة أثناء تنفيذها." +
+      "<br><br>التطبيق بحساب: تسجّل ببريد إلكتروني وكلمة مرور، ومحادثاتك وذاكرتك تُحفظ على حسابك وتُزامَن بين أجهزتك، وتبقى منها نسخة على جهازك للعمل بلا إنترنت." +
+      "<br><br>لا شيء يُرسل إلى أحد غير النموذج الذي يكتب الجواب. وإن مسحت بيانات المتصفح، فدخولك بحسابك يُعيد محادثاتك، وفي القائمة نسخة احتياطية متى شئت." +
       "<br><br>" + st.chats + " " + arCount(st.chats, "محادثات", "محادثة") + " · " + st.memory + " " + arCount(st.memory, "حقائق", "حقيقة") + " في الذاكرة · الإصدار 6.6</p>");
   }
 
@@ -655,7 +655,7 @@
 
     let chat = chatId ? S.getChat(chatId) : null;
     if (chat && S.chatRuns(chat.id).some((r) => r.status === "running")) {
-      toast("Aeon يعمل على رسالة سابقة في هذه المحادثة");
+      toast("إيون يعمل على رسالة سابقة في هذه المحادثة");
       return;
     }
     if (!chat) chat = S.newChat();
@@ -674,8 +674,11 @@
     renderAttachBar();
     if (location.hash !== "#/c/" + chat.id) location.hash = "#/c/" + chat.id;
 
-    // التنفيذ على السيرفر: الرد يكمّل حتى لو التطبيق اتقفل خالص
-    if (window.AeonSrv && window.AeonSrv.usable() && !atts.length && mode !== "artifact") {
+    // محادثة بسيطة: رد محلي مباشر بلا خادم ولا خطة، فلا تنتظر ثواني طويلة
+    const simpleChat = !atts.length && mode !== "artifact" &&
+      window.MunjizLLM && window.MunjizLLM.isSimpleChat && window.MunjizLLM.isSimpleChat(goal);
+    // التنفيذ على الخادم: يستمر الرد حتى لو أُغلق التطبيق كليًا
+    if (!simpleChat && window.AeonSrv && window.AeonSrv.usable() && !atts.length && mode !== "artifact") {
       const run = S.newRun(goal, chat.id, { projectId: chat.projectId || "" });
       S.updateRun(run.id, { server: true, serverState: "starting" });
       renderChat(chat.id);
@@ -1130,10 +1133,9 @@
         answerBody(answerText, !!run.artifact) + "</div></div>"
       : "";
     const ocrUsed = (run.attachments || []).some((a) => a.kind === "image" && a.text);
-    const meta = !running && (run.totalMs || run.model || ocrUsed)
+    const meta = !running && (run.totalMs || ocrUsed)
       ? '<div class="turn-meta">' +
         (run.totalMs ? '<span class="meta-item">استغرق ' + esc(fmtSecs(run.totalMs)) + "</span>" : "") +
-        (run.model ? '<span class="model-chip" dir="ltr">' + esc(run.model) + "</span>" : "") +
         (ocrUsed ? '<span class="meta-item">قُرئت الصورة على جهازك. راجع الأرقام إن كانت مهمة.</span>' : "") +
         "</div>"
       : "";
@@ -1152,6 +1154,8 @@
   function thinkingHTML(run) {
     const label = run.mode === "artifact"
       ? "يبني المعاينة…"
+      : window.MunjizLLM && window.MunjizLLM.isSimpleChat && window.MunjizLLM.isSimpleChat(run.goal)
+      ? "يكتب الرد…"
       : !(run.plan && run.plan.length) && !run.steps.length
       ? "يضع الخطة…"
       : (run.steps.length && run.steps[run.steps.length - 1].status === "running" ? "ينفّذ…" : "يكتب الجواب…");
@@ -1240,7 +1244,7 @@
     const st = window.AeonBG.state();
     if (st.perm !== "default" || S.settings().notifyAsked) return "";
     return '<div class="bg-invite">' +
-      '<p>أخلّي Aeon يبعتلك إشعار لما الرد يخلص وانت بره التطبيق؟</p>' +
+      '<p>هل أرسل إليك إشعارًا عند اكتمال الرد وأنت خارج التطبيق؟</p>' +
       '<div class="row"><button class="btn-check" id="bg-invite-yes">فعّل الإشعارات</button>' +
       '<button class="bg-skip" id="bg-invite-no">ليس الآن</button></div></div>';
   }
@@ -1656,7 +1660,7 @@
       '<div class="field"><label>اسم المهمة</label>' +
       '<input id="sc-title" maxlength="60" value="' + esc(sc ? sc.title : "") + '" placeholder="مثال: ملخص يومي"></div>' +
       '<div class="field"><label>الطلب الذي ينفّذه Aeon</label>' +
-      '<textarea id="sc-text" rows="3" maxlength="600" placeholder="مثال: ابعتلي ملخص يومي لما عملته النهاردة">' + esc(sc ? sc.text : "") + "</textarea></div>" +
+      '<textarea id="sc-text" rows="3" maxlength="600" placeholder="مثال: أرسل إليّ ملخصًا يوميًا لما أنجزته اليوم">' + esc(sc ? sc.text : "") + "</textarea></div>" +
       '<div class="field"><label>الوقت</label>' +
       '<input id="sc-time" type="time" value="' + (sc ? String(sc.hh).padStart(2, "0") + ":" + String(sc.mm).padStart(2, "0") : "08:00") + '"></div>' +
       '<div class="field"><label>التكرار</label>' +
@@ -2443,25 +2447,28 @@
   }
 
   const AUTH_ERRORS = {
-    "auth/invalid-email": "صيغة الإيميل غير صحيحة.",
-    "auth/missing-password": "اكتب كلمة السر.",
-    "auth/weak-password": "كلمة السر ضعيفة: ستة أحرف على الأقل.",
-    "auth/email-already-in-use": "هذا البريد مسجَّل بالفعل — جرّب تسجيل الدخول.",
-    "auth/wrong-password": "كلمة السر غلط.",
-    "auth/invalid-credential": "الإيميل أو كلمة السر غير صحيحة.",
-    "auth/invalid-login-credentials": "الإيميل أو كلمة السر غير صحيحة.",
-    "auth/user-not-found": "لا يوجد حساب بهذا الإيميل.",
+    "auth/invalid-email": "صيغة البريد الإلكتروني غير صحيحة.",
+    "auth/missing-password": "اكتب كلمة المرور.",
+    "auth/weak-password": "كلمة المرور ضعيفة: ستة أحرف على الأقل.",
+    "auth/email-already-in-use": "هذا البريد مسجَّل بالفعل — سجّل الدخول بدل إنشاء حساب.",
+    "auth/wrong-password": "كلمة المرور غير صحيحة.",
+    "auth/invalid-credential": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    "auth/invalid-login-credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    "auth/user-not-found": "لا يوجد حساب بهذا البريد.",
     "auth/too-many-requests": "محاولات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مجددًا.",
     "auth/network-request-failed": "لا يوجد اتصال بالإنترنت.",
-    "auth/missing-email": "اكتب الإيميل أولًا.",
-    "auth/operation-not-allowed": "تسجيل الدخول بالإيميل غير مفعّل في المشروع."
+    "auth/missing-email": "اكتب البريد الإلكتروني أولًا.",
+    "auth/operation-not-allowed": "تسجيل الدخول بالبريد غير مفعّل في المشروع."
   };
 
   function authErrorText(e) {
     const code = String((e && e.code) || "");
     if (AUTH_ERRORS[code]) return AUTH_ERRORS[code];
+    if (/popup-closed|cancelled-popup/i.test(code) || String(e && e.message) === "cancelled") {
+      return "أُلغي تسجيل الدخول بجوجل.";
+    }
     if (/popup|operation-not-supported|disallowed|web-storage/i.test(code)) {
-      return "المتصفح منع نافذة جوجل. جرّب تسجيل الدخول بالبريد.";
+      return "منع المتصفح نافذة جوجل. حاول تسجيل الدخول بالبريد.";
     }
     if (/unauthorized-domain/i.test(code)) return "النطاق غير مصرّح به في Firebase.";
     if (/network/i.test(code)) return "لا يوجد اتصال بالإنترنت.";
@@ -2479,18 +2486,18 @@
   function authFormHTML(isIn, googleOk) {
     return '<div class="acc-hero">' + ICON.cloud + "</div>" +
       '<h3 class="acc-h">' + (isIn ? "سجّل الدخول إلى حسابك" : "أنشئ حسابًا") + "</h3>" +
-      '<p class="acc-p">محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك، وتلاقيها على أي جهاز تدخل منه.</p>' +
+      '<p class="acc-p">محادثاتك وذاكرتك ومشاريعك محفوظة في حسابك، وتجدها على أي جهاز تسجّل الدخول منه.</p>' +
       '<div class="acc-seg">' +
         '<button type="button" data-acc-mode="in" class="' + (isIn ? "on" : "") + '">تسجيل الدخول</button>' +
         '<button type="button" data-acc-mode="up" class="' + (!isIn ? "on" : "") + '">حساب جديد</button>' +
       "</div>" +
       (isIn ? "" : '<div class="field"><label>الاسم</label><input id="acc-name" autocomplete="name" placeholder="اسمك" value="' + esc(accMode.name) + '"></div>') +
-      '<div class="field"><label>الإيميل</label><input id="acc-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com" value="' + esc(accMode.email) + '"></div>' +
-      '<div class="field"><label>كلمة السر</label><input id="acc-pass" type="password" dir="ltr" autocomplete="' + (isIn ? "current-password" : "new-password") + '" placeholder="ستة أحرف على الأقل"></div>' +
+      '<div class="field"><label>البريد الإلكتروني</label><input id="acc-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com" value="' + esc(accMode.email) + '"></div>' +
+       '<div class="field"><label>كلمة المرور</label><input id="acc-pass" type="password" dir="ltr" autocomplete="' + (isIn ? "current-password" : "new-password") + '" placeholder="' + (isIn ? "كلمة المرور" : "ستة أحرف على الأقل") + '"></div>' +
       (accMode.error ? '<p class="acc-err">' + esc(accMode.error) + "</p>" : "") +
       (accMode.notice ? '<p class="acc-ok">' + esc(accMode.notice) + "</p>" : "") +
       '<button class="btn-wide" id="acc-submit">' + (isIn ? "تسجيل الدخول" : "إنشاء الحساب") + "</button>" +
-      (isIn ? '<button class="btn-ghost acc-forgot" id="acc-forgot">نسيت كلمة السر؟</button>' : "") +
+      (isIn ? '<button class="btn-ghost acc-forgot" id="acc-forgot">نسيت كلمة المرور؟</button>' : "") +
       (googleOk ? '<div class="acc-or"><span>أو</span></div>' + GOOGLE_BTN : "");
   }
 
@@ -2541,7 +2548,7 @@
       view.innerHTML =
         '<section class="gate">' +
           '<div class="gate-brand">' + ICON.cloud + "</div>" +
-          '<h1 class="gate-name">Aeon</h1>' +
+          '<h1 class="gate-name">إيون Aeon</h1>' +
           '<p class="gate-sub">جارٍ الفتح…</p>' +
         "</section>";
       // شبكة أمان: لو الجلسة اتحلّت والشاشة ما اتبلّغتش، نطابق الحالة بنفسنا
@@ -2568,13 +2575,14 @@
     view.innerHTML =
       '<section class="gate">' +
         '<div class="gate-brand">' + ICON.cloud + "</div>" +
-        '<h1 class="gate-name">Aeon</h1>' +
+        '<h1 class="gate-name">إيون Aeon</h1>' +
         '<p class="gate-sub">' + (off
-          ? "تحتاج اتصالًا بالإنترنت لتسجيل الدخول."
-          : "سجّل الدخول أولًا — لا يعمل التطبيق بدون حساب.") + "</p>" +
+          ? "تحتاج إلى اتصال بالإنترنت لتسجيل الدخول."
+          : "مساعد عربي بالفصحى: محادثة وذاكرة ومشاريع ومهارات وصوت، وتنفيذ مهام بأدوات حقيقية.") + "</p>" +
         '<div class="acc-card">' + authFormHTML(accMode.mode === "in", C && !C.isWebView()) + "</div>" +
         (off ? '<button class="btn-wide" id="gate-retry">أعد المحاولة</button>' : "") +
-        '<p class="gate-foot">محادثاتك المحفوظة على الجهاز تنتقل إلى حسابك فور تسجيل الدخول.</p>' +
+        '<p class="gate-foot">محادثاتك المحفوظة على الجهاز تنتقل إلى حسابك فور تسجيل الدخول. ' +
+        '<a href="privacy.html">سياسة الخصوصية</a></p>' +
       "</section>";
 
     bindAuthForm();
@@ -2594,8 +2602,8 @@
     const st = S.settings();
     return [
       { key: "voiceReply", on: st.voiceReply !== false, t: "أجوبة صوتية", d: "إيون يقرأ ردوده بصوته، والضغط على الزر يوقف القراءة." },
-      { key: "background", on: st.background !== false, t: "العمل في الخلفية", d: "المهمة تكمّل لو خرجت من التطبيق، وتلاقي الجواب لما ترجع." },
-      { key: "notify", on: st.notify !== false, t: "إشعارات", d: "إشعار على الجهاز لما المهمة تخلص وإنت برّه التطبيق." }
+      { key: "background", on: st.background !== false, t: "العمل في الخلفية", d: "تستمر المهمة إذا خرجت من التطبيق، وتجد الجواب عند عودتك." },
+      { key: "notify", on: st.notify !== false, t: "إشعارات", d: "إشعار على الجهاز عند اكتمال المهمة وأنت خارج التطبيق." }
     ];
   }
 
@@ -2608,7 +2616,7 @@
 
   async function openSettings() {
     openSheet("الإعدادات", settingsHTML() +
-      '<p class="hint" style="margin-top:14px">الاختيارات دي بتتحفظ في حسابك، فتفضل زي ما هي على أي جهاز.</p>');
+      '<p class="hint" style="margin-top:14px">تُحفظ هذه الاختيارات في حسابك، فتبقى كما هي على أي جهاز.</p>');
     const body = document.getElementById("sheet-body") || document;
     body.querySelectorAll("[data-set]").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -2617,14 +2625,15 @@
         if (key === "notify" && next) {
           try {
             const p = await window.AeonBG.ask();
-            if (p !== "granted") { toast("الإشعارات مقفولة من إعدادات الجهاز"); return; }
+            if (p !== "granted") { toast("الإشعارات مغلقة من إعدادات الجهاز"); return; }
           } catch (e) { toast("تعذّر طلب الإذن"); return; }
         }
         if (key === "background" && window.AeonBg) window.AeonBG.setEnabled(next);
-        S.setSettings({ [key]: next });
+        if (key === "voiceReply") { setVoiceOn(next); }
+        else S.setSettings({ [key]: next });
         btn.classList.toggle("on", next);
         btn.setAttribute("aria-checked", next ? "true" : "false");
-        toast(next ? "اتفعّل" : "اتقفل");
+        toast(next ? "تم التفعيل" : "تم الإيقاف");
       });
     });
   }
@@ -2688,7 +2697,7 @@
 
     view.innerHTML = body +
       '<p class="acc-note">' + ICON.cloud +
-        "<span>محادثاتك محفوظة في حسابك على جوجل (Firestore) وتتزامن بين أجهزتك. نسخة محلية تفضل على الجهاز فيشتغل Aeon بلا إنترنت، " +
+        "<span>محادثاتك محفوظة في حسابك على جوجل (Firestore) وتتزامن بين أجهزتك. وتبقى نسخة محلية على الجهاز فيعمل إيون بلا إنترنت، " +
         "و«نسخة احتياطية» في القائمة تنزّل كل شيء في ملف. مفتاح النموذج لا يُرفع إلى السحابة — يبقى على هذا الجهاز وحده.</span></p>" +
       (others.length
         ? '<div class="acc-others"><h4>حسابات دخلت من هذا الجهاز</h4>' +
@@ -2714,10 +2723,31 @@
 
     const outBtn = document.getElementById("acc-out");
     if (outBtn) outBtn.addEventListener("click", async () => {
-      if (!confirm("تسجيل الخروج؟ بياناتك تبقى في حسابك، والنسخة المحلية تبقى على الجهاز.")) return;
+      // تأكيد بخطوتين داخل الزر نفسه: نافذة confirm قد تُحجب صامتًا في بعض البيئات
+      if (!outBtn.dataset.armed) {
+        outBtn.dataset.armed = "1";
+        outBtn.textContent = "اضغط مجددًا لتأكيد الخروج — بياناتك تبقى محفوظة";
+        setTimeout(() => {
+          if (outBtn.isConnected) { delete outBtn.dataset.armed; outBtn.textContent = "تسجيل الخروج"; }
+        }, 5000);
+        return;
+      }
       outBtn.disabled = true;
-      try { await C.signOut(); toast("خرجت من الحساب"); accMode.error = ""; route(); }
-      catch (e) { outBtn.disabled = false; toast("تعذّر الخروج"); }
+      outBtn.textContent = "جارٍ تسجيل الخروج…";
+      try {
+        await C.signOut();
+        try { localStorage.removeItem("munjiz.guest.v1"); localStorage.removeItem("munjiz.guest.uid"); } catch (e) {}
+        authState = "out";
+        accMode.error = "";
+        toast("سجّلت الخروج من الحساب");
+        try { history.replaceState(null, "", "#/account"); } catch (e) {}
+        route();
+      } catch (e) {
+        outBtn.disabled = false;
+        delete outBtn.dataset.armed;
+        outBtn.textContent = "تسجيل الخروج";
+        toast("تعذّر تسجيل الخروج. حاول مجددًا.");
+      }
     });
 
     const syncBtn = document.getElementById("acc-sync");
@@ -2746,8 +2776,8 @@
     accMode.name = name;
     accMode.email = email;
 
-    if (!email) { accMode.error = "اكتب الإيميل."; renderAccount(); return; }
-    if (pass.length < 6) { accMode.error = "كلمة السر ستة أحرف على الأقل."; renderAccount(); return; }
+    if (!email) { accMode.error = "اكتب البريد الإلكتروني."; renderAccount(); return; }
+    if (pass.length < 6) { accMode.error = "كلمة المرور ستة أحرف على الأقل."; renderAccount(); return; }
 
     accMode.busy = true;
     accMode.error = "";
@@ -2759,7 +2789,7 @@
       accMode.busy = false;
       accMode.error = "";
       accMode.notice = "";
-      toast("أهلاً " + ((p && (p.name || p.email)) || ""));
+      toast("أهلًا بك " + ((p && (p.name || p.email)) || ""));
       authState = "in";
       location.hash = "#/new";
       route();
@@ -2775,11 +2805,11 @@
   async function doForgotPassword() {
     const emailEl = document.getElementById("acc-email");
     const email = emailEl ? emailEl.value.trim() : "";
-    if (!email) { accMode.error = "اكتب الإيميل الأول، وبعدين اضغط «نسيت كلمة السر»."; renderAccount(); return; }
+    if (!email) { accMode.error = "اكتب البريد الإلكتروني أولًا، ثم اضغط «نسيت كلمة المرور»."; renderAccount(); return; }
     try {
       await C.resetPassword(email);
       accMode.error = "";
-      accMode.notice = "أرسلنا إلى بريدك رسالة تحتوي رابط تعيين كلمة سر جديدة. راجع صندوق الوارد (أو مجلد الرسائل المزعجة).";
+      accMode.notice = "أرسلنا إلى بريدك رسالة تحتوي رابط تعيين كلمة مرور جديدة. راجع صندوق الوارد (أو مجلد الرسائل المزعجة).";
       renderAccount();
     } catch (e) {
       accMode.error = authErrorText(e);
@@ -2791,17 +2821,25 @@
   async function doSignIn() {
     if (!C) { toast("المزامنة غير متاحة"); return; }
     const btn = document.getElementById("acc-in");
+    const btnHTML = btn ? btn.innerHTML : "";
     if (btn) { btn.disabled = true; btn.textContent = "جارٍ الدخول…"; }
+    let redirecting = false;
     try {
       const p = await C.signIn();
-      if (!p) return;
-      toast("أهلاً " + (p.name || ""));
+      if (!p) { redirecting = true; return; }   // تحويل كامل: الصفحة تغادر
+      toast("أهلًا بك " + (p.name || ""));
       authState = "in";
       location.hash = "#/new";
       route();
     } catch (e) {
+      // إغلاق نافذة جوجل أو إلغاؤها: رسالة فصحى وزر يعمل من جديد
       accMode.error = authErrorText(e);
       renderAccount();
+    } finally {
+      if (!redirecting && btn && btn.isConnected) {
+        btn.disabled = false;
+        btn.innerHTML = btnHTML;
+      }
     }
   }
 
@@ -2852,7 +2890,7 @@
       const ta = document.getElementById("fb-text");
       const text = (ta && ta.value || "").trim();
       const btn = document.getElementById("fb-send");
-      if (text.length < 3) { toast("اكتب التفاصيل الأول"); return; }
+      if (text.length < 3) { toast("اكتب التفاصيل أولًا"); return; }
       btn.disabled = true;
       btn.textContent = "جارٍ الإرسال…";
       try {
@@ -2968,9 +3006,9 @@
 
   function openMemory() {
     const mem = S.memory();
-    openSheet("ذاكرة Aeon",
+    openSheet("ذاكرة إيون",
       '<p class="hint" style="margin:0 0 12px">' +
-      "حقائق ثابتة عنك يستخدمها Aeon في كل محادثة. يحفظها هو تلقائيًا، ويمكنك الإضافة أو الحذف." +
+      "حقائق ثابتة عنك يستخدمها إيون عند الحاجة فقط، ولا يسردها في ردوده. يحفظها تلقائيًا، ويمكنك الإضافة أو الحذف." +
       "</p>" +
       '<div class="field" style="margin-bottom:12px"><input id="mem-new" placeholder="أضف ما تريد أن يتذكره (مثال: أحبّ الفصحى)" style="width:100%"></div>' +
       '<button class="btn-check" id="mem-add" style="margin-bottom:16px">أضف إلى الذاكرة</button>' +
@@ -2979,25 +3017,47 @@
             '<div class="mem-item"><span>' + esc(m.text) + "</span>" +
             '<button data-mem="' + m.id + '" aria-label="حذف">✕</button></div>').join("") +
           '<button class="menu-item" id="mem-clear" style="color:var(--danger);margin-top:8px">امسح الذاكرة كلها</button>'
-        : '<p class="empty">الذاكرة فارغة الآن.<br>ستمتلئ وحدها مع استخدامك Aeon.</p>'));
+        : '<p class="empty">الذاكرة فارغة الآن.<br>ستمتلئ وحدها مع استخدامك إيون.</p>'));
 
     document.getElementById("mem-add").addEventListener("click", () => {
       const inp = document.getElementById("mem-new");
       const t = inp.value.trim();
       if (t.length < 3) { toast("اكتب جملة أطول"); return; }
-      S.addMemory(t);
+      const added = S.addMemory(t);
+      if (!added) { toast("هذه الحقيقة محفوظة في الذاكرة من قبل"); return; }
       openMemory();
       toast("أُضيفت إلى الذاكرة");
     });
     sheetBody.querySelectorAll("[data-mem]").forEach((b) => {
-      b.addEventListener("click", () => { S.removeMemory(b.dataset.mem); openMemory(); });
+      b.addEventListener("click", () => {
+        // حذف بخطوتين: الأولى تطلب التأكيد، والثانية تحذف فعلًا
+        if (!b.dataset.armed) {
+          b.dataset.armed = "1";
+          b.textContent = "تأكيد؟";
+          b.setAttribute("aria-label", "تأكيد الحذف");
+          setTimeout(() => {
+            if (b.isConnected) { delete b.dataset.armed; b.textContent = "✕"; b.setAttribute("aria-label", "حذف"); }
+          }, 4000);
+          return;
+        }
+        S.removeMemory(b.dataset.mem);
+        openMemory();
+        toast("حُذفت من الذاكرة");
+      });
     });
     const clr = document.getElementById("mem-clear");
     if (clr) clr.addEventListener("click", () => {
-      if (!confirm("مسح كل الذاكرة؟")) return;
+      if (!clr.dataset.armed) {
+        clr.dataset.armed = "1";
+        clr.textContent = "اضغط مجددًا لتأكيد مسح الذاكرة كلها";
+        setTimeout(() => {
+          if (clr.isConnected) { delete clr.dataset.armed; clr.textContent = "امسح الذاكرة كلها"; }
+        }, 5000);
+        return;
+      }
       S.clearMemory();
       openMemory();
-      toast("تم المسح");
+      toast("مُسحت الذاكرة");
     });
   }
 
@@ -3069,7 +3129,8 @@
      من محرك النطق المدمج في الجهاز: بلا خدمة مدفوعة وبلا إنترنت. */
 
   const synth = window.speechSynthesis || null;
-  let voiceOn = !!(S.settings() && S.settings().voice);
+  // مصدر واحد للحقيقة: voiceReply (نفس مفتاح الإعدادات «أجوبة صوتية»)
+  let voiceOn = !(S.settings() && S.settings().voiceReply === false);
   let voiceBar = null;
 
   function arVoice() {
@@ -3110,8 +3171,7 @@
   }
 
   function speak(text) {
-    // لو المستخدم قفل الأجوبة الصوتية من الإعدادات، ما ننطقش
-    if (S.settings().voiceReply === false) return;
+    if (!voiceOn) return;
     // النطق عن طريق السيرفر لو متاح (WebView ما فيهوش speechSynthesis)
     if (window.AeonVoice) { try { window.AeonVoice.speak(text); return; } catch (e) {} }
     if (!synth) { toast("القراءة الصوتية غير متاحة في هذا المتصفح"); return; }
@@ -3132,11 +3192,11 @@
 
   function setVoiceOn(on) {
     voiceOn = !!on;
-    S.setSettings({ voice: voiceOn });
+    S.setSettings({ voice: voiceOn, voiceReply: voiceOn });
     const b = document.getElementById("voice-btn");
     if (b) b.classList.toggle("on", voiceOn);
     if (!voiceOn) stopVoice();
-    toast(voiceOn ? "الوضع الصوتي مفعّل — هسمعك وأرد بصوت" : "الوضع الصوتي متوقف");
+    toast(voiceOn ? "الوضع الصوتي مفعّل — سأستمع إليك وأرد بصوت" : "الوضع الصوتي متوقف");
   }
 
   function mountVoiceToggle() {
@@ -3174,14 +3234,14 @@
     openSheet("الميكروفون",
       '<div class="field">' +
       "<p style='margin:0 0 10px'>" + (unsupported
-        ? "إيون مش قادر يوصل للميكروفون على الجهاز ده. اكتب سؤالك في الكبسولة، أو جرّب من جهاز تاني."
+        ? "لا يستطيع إيون الوصول إلى الميكروفون على هذا الجهاز. اكتب سؤالك، أو حاول من جهاز آخر."
         : code === "denied"
-        ? "إذن الميكروفون مقفول، فإيون مش هيقدر يستخدمه لوحده. افتحه من إعدادات الجهاز وبعدها اضغط «جرّب تاني»."
-        : "تعذّر الوصول للميكروفون. اتأكد إنه مش مستخدم في تطبيق تاني وجرّب تاني.") + "</p>" +
+        ? "إذن الميكروفون مغلق، فلن يستطيع إيون استخدامه وحده. افتحه من إعدادات الجهاز ثم اضغط «حاول مجددًا»."
+        : "تعذّر الوصول إلى الميكروفون. تأكد أنه غير مستخدم في تطبيق آخر وحاول مجددًا.") + "</p>" +
       (code === "denied"
         ? "<p style='color:var(--dim);font-size:13px;line-height:1.9'>أندرويد: الإعدادات ← التطبيقات ← إيون ← الأذونات ← الميكروفون ← اسمح.<br>آيفون: الإعدادات ← إيون ← الميكروفون ← اسمح.</p>"
         : "") +
-      '<button class="btn-wide" id="mic-retry">جرّب تاني</button></div>');
+      '<button class="btn-wide" id="mic-retry">حاول مجددًا</button></div>');
     const r = document.getElementById("mic-retry");
     if (r) r.addEventListener("click", () => { closeSheet(); startListening(); });
   }
@@ -3196,7 +3256,7 @@
       micHelpState = "listening";
       window.AeonVoice.listen({
         onState: function (s) {
-          if (s === "recording") toast("سامعك… تكلّم، واضغط الزرار تاني لما تخلص");
+          if (s === "recording") toast("أستمع إليك… تحدث، واضغط الزر مجددًا عند الانتهاء");
           else if (s === "thinking") toast("بفرّغ الكلام…");
         },
         onText: function (t) {
@@ -3267,7 +3327,7 @@
      fetch version.json with no-store. If the published build is newer
      than the running one, reload once into the new build. */
 
-  const BUILD = 58;
+  const BUILD = 72;
 
   async function checkBuild() {
     try {
@@ -3677,6 +3737,9 @@
     C.onAuth((p) => {
       me = p || null;
       authState = p ? "in" : "out";
+      // المظهر المحفوظ في الحساب قد يصل مع المزامنة بعد أول رسم
+      applyTheme(S.settings().theme);
+      voiceOn = !(S.settings() && S.settings().voiceReply === false);
       if (window.AeonGuest) window.AeonGuest.afterAuth(p);
       if (!p) { accMode.mode = "in"; accMode.error = ""; accMode.notice = ""; }
       route();
@@ -3686,6 +3749,7 @@
       }
     });
     C.onStatus(() => {
+      applyTheme(S.settings().theme);
       if (authState === "in" && (location.hash || "").startsWith("#/account")) route();
     });
     // شبكة أمان: لو الجلسة اتحلّت قبل تسجيل onAuth، نطابق الحالة هنا
