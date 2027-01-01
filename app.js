@@ -2729,7 +2729,7 @@
         outBtn.textContent = "اضغط مجددًا لتأكيد الخروج — بياناتك تبقى محفوظة";
         setTimeout(() => {
           if (outBtn.isConnected) { delete outBtn.dataset.armed; outBtn.textContent = "تسجيل الخروج"; }
-        }, 5000);
+        }, 10000);
         return;
       }
       outBtn.disabled = true;
@@ -3037,7 +3037,7 @@
           b.setAttribute("aria-label", "تأكيد الحذف");
           setTimeout(() => {
             if (b.isConnected) { delete b.dataset.armed; b.textContent = "✕"; b.setAttribute("aria-label", "حذف"); }
-          }, 4000);
+          }, 10000);
           return;
         }
         S.removeMemory(b.dataset.mem);
@@ -3052,7 +3052,7 @@
         clr.textContent = "اضغط مجددًا لتأكيد مسح الذاكرة كلها";
         setTimeout(() => {
           if (clr.isConnected) { delete clr.dataset.armed; clr.textContent = "امسح الذاكرة كلها"; }
-        }, 5000);
+        }, 10000);
         return;
       }
       S.clearMemory();
@@ -3327,7 +3327,7 @@
      fetch version.json with no-store. If the published build is newer
      than the running one, reload once into the new build. */
 
-  const BUILD = 72;
+  const BUILD = 73;
 
   async function checkBuild() {
     try {
@@ -3339,9 +3339,10 @@
       const jv = await res.json();
       const live = Number(jv && jv.v) || 0;
       if (live > BUILD) {
-        const key = "munjiz.reload." + live;
-        if (sessionStorage.getItem(key)) return;
-        sessionStorage.setItem(key, "1");
+        // لو الرابط الحالي أصلًا على النسخة الجديدة ولسه الكود قديم، ما نعيدش التحميل في حلقة.
+        // غير كده نعيد التحميل دايمًا: حارس الجلسة القديم كان بيمنع التحديث لو الرابط المجرد خدم نسخة مخزنة.
+        const curB = new URLSearchParams(location.search || "").get("b");
+        if (curB === String(live)) return;
         const url = location.pathname + "?b=" + live + (location.hash || "");
         try { location.replace(url); } catch (e) { location.reload(); }
       }
